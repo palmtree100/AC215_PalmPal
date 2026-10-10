@@ -4,11 +4,6 @@ Harvard AC215-E115 Final Project - Team PalmPal
 PALM PAL
  
 
-Title and Authors
-•	Title: PalmPal
-•	Authors: Yankai Su, William Feng (Team: PalmPal)
-•	Contact: William Feng <william_feng@hms.harvard.edu>; Yankai Su <musa.ysu@gmail.com>
-
 Background and Motivation
 Palm trees (family Arecaceae) represent one of the most ecologically resilient and economically significant plant families on Earth. Renowned for their aesthetic appeal and architectural utility in landscaping and scenery, palm dates serve as vital economic lifelines and a nutrient-dense food source. However, navigating complex botanical data to identify their diverse species, seeds (dates), and cultivation needs remains difficult for non-experts. This project aims to develop an educational and facilitating tool that leverages LLMs, ML, computer vision, and database technologies.
 The tool is intended for a range of stakeholders who today must navigate scattered and highly technical resources to identify palms and understand how to care for them. These stakeholders include students and educators learning botany, hobbyist and professional growers, landscapers and nursery staff, date farmers, and conservationists. The project is also motivated by our own interest in applying modern AI methods to a domain that is visually rich, economically important, and globally distributed.
