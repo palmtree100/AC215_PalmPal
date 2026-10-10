@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PalmPal — learn, identify, grow</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header><h1>PalmPal 🌴</h1><p>Learn, identify, and grow palms — family Arecaceae.</p></header>
+  <main>
+    <p>For students, educators, growers, landscapers, nursery staff, date farmers, and conservationists.</p>
+    <p class="notice">Educational guidance, not a confirmed identification. Never eat unidentified fruits or seeds. Check local climate, invasive-species rules, and expert advice before planting. Do not collect wild specimens.</p>
+    <section aria-labelledby="catalog-title">
+      <h2 id="catalog-title">Explore palms</h2>
+      <label for="search">Search common name, scientific name, or region</label>
+      <input id="search" type="search" maxlength="200" placeholder="Try Phoenix or Madagascar">
+      <div id="catalog" class="grid"></div>
+    </section>
+    <section aria-labelledby="identify-title">
+      <h2 id="identify-title">Find possible matches</h2>
+      <p>Describe what you observe. “Feather” leaves have leaflets along a central axis; “fan” leaves spread from a central point. Climate is supporting context, not a diagnostic trait.</p>
+      <form id="identify">
+        <label>Leaf shape <select name="leaf"><option value="">Unknown</option><option value="fan">Fan</option><option value="feather">Feather</option></select></label>
+        <label>Fruit type <select name="fruit"><option value="">Unknown</option><option value="date">Date-like</option><option value="coconut">Coconut</option><option value="small">Small fruits</option></select></label>
+        <label>Growing climate <select name="climate"><option value="">Unknown</option><option value="arid">Arid</option><option value="tropical">Tropical</option><option value="subtropical">Subtropical</option></select></label>
+        <button>Match traits</button>
+      </form>
+      <div id="matches" aria-live="polite"></div>
+    </section>
+    <section aria-labelledby="ask-title">
+      <h2 id="ask-title">Learn about cultivation and dates</h2>
+      <form id="ask">
+        <label>Species <select id="species" name="speciesId" required></select></label>
+        <label>Your question <input name="question" required maxlength="1000" placeholder="How does this palm produce dates?"></label>
+        <label><input id="use-ai" type="checkbox" disabled> Use optional AI instead of an offline catalog summary</label>
+        <button>Ask PalmPal</button>
+      </form>
+      <div id="answer" aria-live="polite"></div>
+    </section>
+    <section aria-labelledby="photo-title">
+      <h2 id="photo-title">Optional AI photo identification</h2>
+      <p id="ai-status">Checking AI availability…</p>
+      <p>Use clear photos of the whole palm, leaves, trunk, and fruit. Remove people, location metadata, and other private information before uploading. Photos are not stored by PalmPal, but the provider’s retention policies apply.</p>
+      <label><input id="consent" type="checkbox"> I consent to sending my question or photo to OpenAI when using AI.</label>
+      <form id="photo">
+        <label>Photo (JPEG or PNG, at most 4 MB) <input id="image" type="file" accept="image/jpeg,image/png" required></label>
+        <button id="photo-button" disabled>Suggest species from photo</button>
+      </form>
+      <div id="photo-result" aria-live="polite"></div>
+    </section>
+  </main>
+  <footer>PalmPal starter catalog · Source links accompany every species · AI can be wrong.</footer>
+</body>
+</html>

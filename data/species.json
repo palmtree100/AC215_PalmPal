@@ -1,0 +1,80 @@
+[
+  {
+    "id": "date-palm",
+    "commonName": "Date palm",
+    "scientificName": "Phoenix dactylifera",
+    "region": "Long cultivated in North Africa and the Middle East",
+    "leaf": "feather",
+    "fruit": "date",
+    "climate": "arid",
+    "care": "Full sun and well-drained soil. Established palms tolerate drought, but fruit production needs reliable irrigation. Protect young plants from severe frost.",
+    "dates": "The major commercial date crop. Male and female flowers occur on separate plants; orchards usually use managed pollination. Hot, dry conditions favor ripening.",
+    "notes": "Not every Phoenix palm produces commercial-quality dates. Do not identify edible fruit from a photo alone.",
+    "source": "https://edis.ifas.ufl.edu/publication/ST440"
+  },
+  {
+    "id": "coconut",
+    "commonName": "Coconut palm",
+    "scientificName": "Cocos nucifera",
+    "region": "Widely cultivated throughout the humid tropics",
+    "leaf": "feather",
+    "fruit": "coconut",
+    "climate": "tropical",
+    "care": "Full sun, warm frost-free conditions, and well-drained soil. Supply regular moisture during establishment. Heavy fruit can present a hazard near walkways.",
+    "dates": "Produces coconuts, not dates. A coconut is a fibrous drupe containing a seed.",
+    "notes": "Important coastal and agricultural palm. Its precise original native range is debated.",
+    "source": "https://edis.ifas.ufl.edu/publication/ST177"
+  },
+  {
+    "id": "canary-date",
+    "commonName": "Canary Island date palm",
+    "scientificName": "Phoenix canariensis",
+    "region": "Canary Islands",
+    "leaf": "feather",
+    "fruit": "date",
+    "climate": "subtropical",
+    "care": "Full sun and well-drained soil with room for a large crown. Leaf-base spines can injure handlers; use trained professionals for pruning.",
+    "dates": "Produces small date-like fruits, but is not the main commercial date species.",
+    "notes": "Often confused with Phoenix dactylifera. Hybridization and similar juvenile foliage complicate identification.",
+    "source": "https://edis.ifas.ufl.edu/publication/ST439"
+  },
+  {
+    "id": "sabal",
+    "commonName": "Cabbage palm",
+    "scientificName": "Sabal palmetto",
+    "region": "Southeastern United States and nearby Caribbean areas",
+    "leaf": "fan",
+    "fruit": "small",
+    "climate": "subtropical",
+    "care": "Sun to partial shade. Tolerates varied soils once established; water during establishment. Leave healthy green fronds intact.",
+    "dates": "Produces small dark fruits, not commercial dates.",
+    "notes": "Costapalmate leaves have a central extension of the petiole into the fan. Habitat protection matters; avoid wild collection.",
+    "source": "https://edis.ifas.ufl.edu/publication/ST575"
+  },
+  {
+    "id": "washingtonia",
+    "commonName": "Mexican fan palm",
+    "scientificName": "Washingtonia robusta",
+    "region": "Northwestern Mexico",
+    "leaf": "fan",
+    "fruit": "small",
+    "climate": "arid",
+    "care": "Full sun and well-drained soil. Irrigate during establishment. Very tall mature palms require generous space and professional maintenance.",
+    "dates": "Produces small dark fruits, not commercial dates.",
+    "notes": "Check local invasive-species guidance before planting outside its native range.",
+    "source": "https://edis.ifas.ufl.edu/publication/ST670"
+  },
+  {
+    "id": "areca",
+    "commonName": "Areca palm (golden cane palm)",
+    "scientificName": "Dypsis lutescens",
+    "region": "Madagascar",
+    "leaf": "feather",
+    "fruit": "small",
+    "climate": "tropical",
+    "care": "Bright filtered light or partial sun, well-drained soil, and regular moisture without waterlogging. Protect from frost.",
+    "dates": "Produces small fruits, not dates. This ornamental is not the betel-nut palm, Areca catechu.",
+    "notes": "A clustering ornamental also classified as Chrysalidocarpus lutescens in modern taxonomic treatments. Common names can be misleading.",
+    "source": "https://edis.ifas.ufl.edu/publication/FP189"
+  }
+]
