@@ -101,6 +101,24 @@ services:
       retries: 3
       start_period: 40s
 
+  # Data Collector (batch job — downloads iNaturalist palm images)
+  data-collector:
+    build:
+      context: ./src/data-collector
+      dockerfile: Dockerfile
+    container_name: palmpal-data-collector
+    env_file:
+      - .env
+    environment:
+      - NUM_SPECIES=${NUM_SPECIES:-32}
+      - MAX_PER_SPECIES=${MAX_PER_SPECIES:-200}
+      - IMAGE_SIZE=${IMAGE_SIZE:-512}
+      - DATA_DIR=/app/data
+    volumes:
+      - ./data:/app/data
+    networks:
+      - mlops-network
+
 volumes:
   postgres_data:
     driver: local
