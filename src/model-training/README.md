@@ -1,5 +1,47 @@
-# Model Training
+# model-training
 
-Trains and evaluates models, locally or on Vertex AI, and saves artifacts to GCS.
+Transfer-learning baseline **and** the MS3 benchmark harness for PalmPal (TensorFlow/Keras).
 
-Follow the standard service layout described in the [root README](../../README.md#service-layout).
+Reads the splits from `data/processed/{train,val,test}/<class>/` (from `data-processor`), trains a
+pretrained backbone with a new classification head, evaluates on the held-out test set, and writes the
+model + `metrics.json` (top-1, top-5, macro-F1, per-class report) to `OUTPUT_DIR`.
+
+## Run (containerized, from repo root)
+```bash
+./src/model-training/docker-shell.sh            # EfficientNetB0 / ImageNet baseline
+```
+> ⚠️ The container is **CPU-only** (Docker on Mac/Linux has no GPU). That's fine for a quick baseline
+> but slow for the full benchmark — for real runs use a GPU host: local **tensorflow-metal** on Apple
+> Silicon, or **Vertex AI** training in MS3.
+
+## Benchmark knobs (environment variables)
+| Var | Default | Meaning |
+|---|---|---|
+| `MODEL` | `efficientnetb0` | `efficientnetb0`,`efficientnetb3`,`densenet121`,`convnext_tiny`,`mobilenetv2`,`resnet50` |
+| `WEIGHTS` | `imagenet` | pretraining source (`imagenet` or `none`) |
+| `SAMPLES_PER_CLASS` | `0` | learning-curve control (`0` = all train imgs; e.g. `150`) |
+| `UNFREEZE` | `0` | fine-tune depth: top-N base layers to unfreeze (`0` = head only) |
+| `INPUT_SIZE` | `0` | `0` = model default (e.g. 224, B3=300) |
+| `EPOCHS` / `BATCH_SIZE` / `LR` / `FT_LR` / `DROPOUT` / `PATIENCE` | 15 / 32 / 1e-3 / 1e-5 / 0.2 / 3 | training hyperparameters |
+| `USE_WANDB` | `false` | log to Weights & Biases (install the `wandb` extra) |
+| `OUTPUT_DIR` | `models/<run_name>` | where the model + metrics go |
+
+The **MS3 sweep** is just a loop over these — e.g. `MODEL × WEIGHTS × SAMPLES_PER_CLASS × UNFREEZE` —
+each run writing its own `metrics.json`.
+
+## Examples
+```bash
+# baseline
+MODEL=efficientnetb0 WEIGHTS=imagenet EPOCHS=15 ./src/model-training/docker-shell.sh
+# learning-curve point
+MODEL=efficientnetb0 SAMPLES_PER_CLASS=150 ./src/model-training/docker-shell.sh
+# architecture + light fine-tuning
+MODEL=convnext_tiny UNFREEZE=20 FT_LR=1e-5 ./src/model-training/docker-shell.sh
+```
+
+## Notes
+- Augmentation (flip/rotate/zoom) and the model's `preprocess_input` are baked into the saved model, so
+  inference/serving needs no extra preprocessing.
+- ViT and iNaturalist/BioCLIP pretrained backbones aren't in `keras.applications`; add them via
+  `keras_hub` (TF) or as a PyTorch/`timm` sidecar (planned MS3 experiment).
+- Outputs under `models/` are gitignored.

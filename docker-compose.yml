@@ -136,6 +136,27 @@ services:
     networks:
       - mlops-network
 
+  # Model Training (batch job — transfer-learning baseline + benchmark harness)
+  model-training:
+    build:
+      context: ./src/model-training
+      dockerfile: Dockerfile
+    container_name: palmpal-model-training
+    env_file:
+      - .env
+    environment:
+      - PROCESSED_DIR=/app/data/processed
+      - MODEL=${MODEL:-efficientnetb0}
+      - WEIGHTS=${WEIGHTS:-imagenet}
+      - SAMPLES_PER_CLASS=${SAMPLES_PER_CLASS:-0}
+      - UNFREEZE=${UNFREEZE:-0}
+      - EPOCHS=${EPOCHS:-15}
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    networks:
+      - mlops-network
+
 volumes:
   postgres_data:
     driver: local
