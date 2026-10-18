@@ -119,6 +119,23 @@ services:
     networks:
       - mlops-network
 
+  # Data Processor (batch job — validate/dedupe + train/val/test split)
+  data-processor:
+    build:
+      context: ./src/data-processor
+      dockerfile: Dockerfile
+    container_name: palmpal-data-processor
+    env_file:
+      - .env
+    environment:
+      - RAW_DIR=/app/data/raw
+      - PROCESSED_DIR=/app/data/processed
+      - SPECIES_CSV=/app/data/species.csv
+    volumes:
+      - ./data:/app/data
+    networks:
+      - mlops-network
+
 volumes:
   postgres_data:
     driver: local
