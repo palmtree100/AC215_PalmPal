@@ -85,7 +85,10 @@ pgdata/
 *.pth
 *.ckpt
 *.safetensors
-data/
+# Ignore the image data, but KEEP the versioning snapshot (species list + manifest)
+data/*
+!data/species.csv
+!data/manifest.csv
 datasets/
 models/
 checkpoints/

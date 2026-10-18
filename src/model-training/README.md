@@ -39,9 +39,20 @@ MODEL=efficientnetb0 SAMPLES_PER_CLASS=150 ./src/model-training/docker-shell.sh
 MODEL=convnext_tiny UNFREEZE=20 FT_LR=1e-5 ./src/model-training/docker-shell.sh
 ```
 
+## Local GPU (Apple Silicon)
+The container is CPU-only. For a fast local run on a Mac's GPU, install the **macOS-only** extra and run
+`train.py` directly (outside Docker):
+```bash
+cd src/model-training && uv pip install tensorflow-metal   # macOS only
+# then from repo root:
+PROCESSED_DIR=data/processed MODEL=efficientnetb0 EPOCHS=15 \
+  src/model-training/.venv/bin/python src/model-training/train.py
+```
+Do NOT add `tensorflow-metal` to the core deps or the container — it only exists for Apple Silicon.
+
 ## Notes
-- Augmentation (flip/rotate/zoom) and the model's `preprocess_input` are baked into the saved model, so
-  inference/serving needs no extra preprocessing.
+- Augmentation (flip/rotate/zoom) happens in the data pipeline; the model's `preprocess_input` must be
+  applied by the caller at inference (the input size + model name are recorded in `metrics.json`).
 - ViT and iNaturalist/BioCLIP pretrained backbones aren't in `keras.applications`; add them via
   `keras_hub` (TF) or as a PyTorch/`timm` sidecar (planned MS3 experiment).
 - Outputs under `models/` are gitignored.

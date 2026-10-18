@@ -11,6 +11,8 @@ dependencies = [
 
 [project.optional-dependencies]
 wandb = ["wandb>=0.17"]
+# Apple Silicon GPU acceleration — macOS ONLY. Do not install in the Linux container.
+# metal = ["tensorflow-metal>=1.1"]
 
 [tool.uv]
 package = false
