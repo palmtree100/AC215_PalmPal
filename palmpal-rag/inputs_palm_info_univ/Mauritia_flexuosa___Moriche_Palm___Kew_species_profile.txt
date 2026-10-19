@@ -1,0 +1,93 @@
+Source: https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:668158-1/general-information
+Retrieved: 2026-10-13
+
+-----
+
+# Mauritia flexuosa L.f.
+
+First published in Suppl. Pl.: 454 (1782)
+
+This species is accepted
+
+The native range of this species is Trinidad to S. Tropical America. It is a tree and grows primarily in the wet tropical biome. It is used as animal food and a medicine, has environmental uses and social uses and for fuel and food.
+
+  * Taxonomy
+  * Images
+  * General information
+
+  * Descriptions
+  * Uses
+  * Common Names
+## Descriptions
+
+Includes data from the synonyms:
+
+  * Mauritia minor Burret
+### According to Useful Plants and Fungi of Colombia
+Distribution
+    Biogeografic region: Amazonia, Guiana Shield. Elevation range: 40–450 m a.s.l. Native to Colombia. Colombian departments: Amazonas, Arauca, Caquetá, Casanare, Guainía, Guaviare, Meta, Putumayo, Vaupés, Vichada.
+Conservation
+    National Red List of Colombia (2021): LC.
+Habit
+    Tree, Solitary palm.
+Ecology
+    Habitat according IUCN Habitats Classification: forest and woodland, savanna, shrubland, native grassland, wetlands (inland), artificial - terrestrial.
+Vernacular
+    Aguaje (Achagua), Canangucha (Achagua), Cananguche (Achagua), Canangucho (Achagua), Dauri [red fruit] (Tikuna), Diwita (Achagua), Eú (Nukak)
+[UPFC]
+### According to Angiosperm Extinction Risk Predictions v1
+
+Extinction risk predictions for the world's flowering plants to support their conservation (2024). Bachman, S.P., Brown, M.J.M., Leão, T.C.C., Lughadha, E.N., Walker, B.E. https://nph.onlinelibrary.wiley.com/doi/full/10.1111/nph.19592
+
+Conservation
+    Predicted extinction risk: not threatened. Confidence: confident
+[AERP]
+### According to Universidad Nacional de Colombia
+
+Bernal, R., G. Galeano, A. Rodríguez, H. Sarmiento y M. Gutiérrez. 2017. Nombres Comunes de las Plantas de Colombia. http://www.biovirtual.unal.edu.co/nombrescomunes/
+
+Vernacular
+    aguaje, canangucha, canangucha macho, cananguche, canangucho, mirití, moriche, palma canangucha, palma moriche
+[UNAL]
+### According to Catálogo de Plantas y Líquenes de Colombia
+
+Bernal, R., Gradstein, S.R. & Celis, M. (eds.). 2015. Catálogo de plantas y líquenes de Colombia. Instituto de Ciencias Naturales, Universidad Nacional de Colombia, Bogotá. http://catalogoplantasdecolombia.unal.edu.co
+
+Distribution
+    Nativa en Colombia; Alt. 40 - 450 m.; Amazonia, Guayana y Serranía de La Macarena.
+Morphology General Habit
+    Árbol, palma solitaria
+Conservation
+    Preocupación Menor
+[CPLC]
+### According to Useful Plants and Fungi of Colombia under the synonym Mauritia minor
+
+Vernacular
+    Moriche (Cubeo), Neí (Cubeo)
+[UPFC]
+
+## Uses
+
+### According to Useful Plants and Fungi of Colombia
+
+Use Animal Food
+    Used as animal food.
+Use Environmental
+    Environmental uses.
+Use Fuel
+    Used for fuels.
+Use Food
+    Used for food.
+Use Materials
+    Used as material.
+Use Medicines
+    Medical uses.
+Use Social
+    Social uses.
+[UPFC]
+## Common Names
+
+  *   * EBC
+
+unknown
+    aeta palm, dore (Sikuani), eita palm, ite palm, mirití, mochila (Spanish), tibisiri, wine palm

@@ -1,0 +1,30 @@
+MANILA PALM — TAXONOMY AND DISTRIBUTION
+Scientific name: Adonidia merrillii (Becc.) Becc.
+Topic: Scientific classification, accepted name, synonyms, and native range
+Source: Royal Botanic Gardens, Kew — Plants of the World Online
+URL: https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:663990-1
+
+INTRODUCTION
+Plants of the World Online (POWO), maintained by the Royal Botanic Gardens, Kew, treats Adonidia merrillii (Becc.) Becc. as an accepted species in the palm family, Arecaceae. The name was published in 1919 in the Philippine Journal of Science.
+
+CLASSIFICATION
+Kingdom: Plantae
+Order: Arecales
+Family: Arecaceae
+Genus: Adonidia
+Species: Adonidia merrillii
+
+SYNONYMS
+Older botanical and horticultural resources may use Veitchia merrillii (Becc.) H.E.Moore. Another listed synonym is Normanbya merrillii Becc. A data system should preserve these names as synonyms or alternate names linked to the accepted species record, rather than automatically creating separate species records.
+
+NATIVE AND INTRODUCED RANGE
+Kew describes the native range as extending from Sabah in Borneo to the Philippines, including Palawan and Danjugan. The species grows primarily in wet tropical biome conditions. Kew also records it as introduced in several tropical island regions, including parts of the Caribbean, the Comoros, and the Cook Islands.
+
+WHY THIS SOURCE MATTERS
+Taxonomic databases help standardize scientific names across nursery catalogs, field observations, books, and research sources. They are particularly valuable when older literature uses a synonym. Distribution records should distinguish native range from places where the species has been introduced.
+
+USE FOR A PALM KNOWLEDGE BASE
+Recommended fields: accepted scientific name, author citation, family, genus, synonyms, native range, introduced range, biome, and taxonomic source URL.
+
+NOTE
+This file summarizes the linked Kew record; consult the live record for updates and the full taxonomic references.
