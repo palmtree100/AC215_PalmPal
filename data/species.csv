@@ -1,30 +1,30 @@
 rank,taxon_id,scientific_name,common_name,slug,observation_count,cc_observations
-1,48865,Cocos nucifera,coconut palm,cocos_nucifera,30601,20886
-2,123481,Sabal palmetto,cabbage palmetto,sabal_palmetto,18516,14192
-3,83102,Serenoa repens,saw palmetto,serenoa_repens,15991,11971
-4,81804,Sabal minor,Dwarf Palmetto,sabal_minor,12500,9133
-5,132759,Chamaerops humilis,Mediterranean fan palm,chamaerops_humilis,9742,8306
-6,78554,Phoenix canariensis,Canary Island palm,phoenix_canariensis,7506,6439
-7,85274,Rhopalostylis sapida,Nīkau palm,rhopalostylis_sapida,5992,5166
-8,79521,Washingtonia robusta,Mexican Fan Palm,washingtonia_robusta,6903,5150
+1,48865,Cocos nucifera,coconut palm,cocos_nucifera,30604,20889
+2,123481,Sabal palmetto,cabbage palmetto,sabal_palmetto,18511,14187
+3,83102,Serenoa repens,saw palmetto,serenoa_repens,15999,11979
+4,81804,Sabal minor,Dwarf Palmetto,sabal_minor,12505,9138
+5,132759,Chamaerops humilis,Mediterranean fan palm,chamaerops_humilis,9744,8308
+6,78554,Phoenix canariensis,Canary Island palm,phoenix_canariensis,7505,6438
+7,85274,Rhopalostylis sapida,Nīkau palm,rhopalostylis_sapida,5994,5168
+8,79521,Washingtonia robusta,Mexican Fan Palm,washingtonia_robusta,6906,5151
 9,50184,Washingtonia filifera,California fan palm,washingtonia_filifera,6354,4609
 10,180178,Arenga engleri,Arenga Palm,arenga_engleri,6603,3912
-11,166729,Phoenix reclinata,Reclining Date Palm,phoenix_reclinata,4078,3456
-12,64323,Trachycarpus fortunei,Chusan Palm,trachycarpus_fortunei,2840,2324
+11,166729,Phoenix reclinata,Reclining Date Palm,phoenix_reclinata,4079,3457
+12,64323,Trachycarpus fortunei,Chusan Palm,trachycarpus_fortunei,2839,2324
 13,78555,Phoenix dactylifera,Date Palm,phoenix_dactylifera,2843,2147
-14,79291,Syagrus romanzoffiana,Queen palm,syagrus_romanzoffiana,2759,2077
+14,79291,Syagrus romanzoffiana,Queen palm,syagrus_romanzoffiana,2758,2076
 15,364884,Calamus formosanus,Yellow Rotang Palm,calamus_formosanus,3280,1907
-16,135374,Livistona australis,Australian Fan Palm,livistona_australis,2325,1892
+16,135374,Livistona australis,Australian Fan Palm,livistona_australis,2328,1895
 17,154979,Mauritia flexuosa,moriche palm,mauritia_flexuosa,2710,1873
 18,208746,Adonidia merrillii,Manila Palm,adonidia_merrillii,2366,1518
 19,83106,Nypa fruticans,Mangrove Palm,nypa_fruticans,2003,1479
-20,132143,Socratea exorrhiza,walking palm,socratea_exorrhiza,2061,1457
+20,132143,Socratea exorrhiza,walking palm,socratea_exorrhiza,2071,1464
 21,169735,Thrinax radiata,Florida Thatch Palm,thrinax_radiata,2875,1417
 22,345556,Borassus flabellifer,Asian Palmyra Palm,borassus_flabellifer,2158,1415
 23,83634,Archontophoenix cunninghamiana,Piccabeen Palm,archontophoenix_cunninghamiana,1618,1346
 24,168257,Sabal mexicana,Mexican Palmetto,sabal_mexicana,1732,1218
 25,276548,Chrysalidocarpus lutescens,Areca Palm,chrysalidocarpus_lutescens,1692,1188
-26,342681,Hyphaene petersiana,Makalani Palm,hyphaene_petersiana,1375,1168
+26,342681,Hyphaene petersiana,Makalani Palm,hyphaene_petersiana,1376,1169
 27,244459,Acrocomia aculeata,Macaw palm,acrocomia_aculeata,1545,1107
 28,346357,Copernicia alba,Caranday Palm,copernicia_alba,1369,1047
 29,199373,Livistona chinensis,Chinese fan palm,livistona_chinensis,1402,1046
