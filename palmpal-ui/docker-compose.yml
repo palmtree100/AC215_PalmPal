@@ -1,0 +1,17 @@
+
+services:
+  ui:
+    build: .
+    command: python -m streamlit run app.py --server.address=0.0.0.0
+    ports:
+      - "8501:8501"
+    environment:
+      PALMPAL_API_URL: http://backend:8000
+    depends_on:
+      - backend
+
+  backend:
+    build: .
+    command: python -m uvicorn mock_backend:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
