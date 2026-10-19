@@ -1,0 +1,103 @@
+Source: https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:131713-2/general-information
+
+
+Jubaea
+# Jubaea chilensis (Molina) Baill.
+
+First published in Hist. Pl. 13: 397 (1895)
+
+This species is accepted
+
+The native range of this species is Central Chile. It is a tree and grows primarily in the subtropical biome.
+
+  * Taxonomy
+  * Images
+  * General information
+
+  * Descriptions
+  * Uses
+  * Common Names
+
+## Descriptions
+### According to Angiosperm Extinction Risk Predictions v1
+
+Extinction risk predictions for the world's flowering plants to support their conservation (2024). Bachman, S.P., Brown, M.J.M., Leão, T.C.C., Lughadha, E.N., Walker, B.E. https://nph.onlinelibrary.wiley.com/doi/full/10.1111/nph.19592
+
+Conservation
+    Predicted extinction risk: threatened. Confidence: low confidence
+[AERP]
+### According to Kew Species Profiles
+
+Kew Species Profiles
+
+General Description
+
+
+Although Darwin described the Chilean wine palm as a 'very ugly tree', many consider it to be one of the world's most magnificent palms. The Chilean wine palm flowers from November to December with fruits ripening from January onwards. The lifespan of this species is not known but there are reports of large specimens in Chile living for several hundred years.
+
+Species Profile
+    Geography and distribution
+The Chilean wine palm is native to Chile where it has the most southerly distribution of any palm in South America. It is widely cultivated in warm temperate regions of the world.
+
+Description
+The immense dark-grey trunk of Jubaea chilensis grows to a vast height (up to 30 m), with a diameter of 1 m or more, and often has a swollen region though that generally tapers towards the crown. The dense crown supports between 40 and 50 green or blue grey, pinnate leaves, which on dying, fall cleanly to the ground rather than persisting on the stem. Borne amongst the leaves, the large inflorescences hang down and bear both male and female flowers.
+The spherical fruits are yellow or brown, and, like a mini-coconut, have a nut-like shell with three 'eyes' through which the root emerges at germination.
+Threats and conservation
+Historically, the Chilean wine palm was extremely abundant, but several centuries of destructive over-harvesting for the collection of sap have reduced it to just a few significant populations. The remaining populations of the Chilean wine palm are mainly restricted to protected areas. However, efforts are being made by local conservation groups in Chile to reforest areas lying within the Chilean wine palm's former range.
+Furthermore, the harvesting of palm sap is now limited under Chilean law, and it is hoped that non-destructive harvesting methods will eventually be implemented.
+Uses
+
+The sap from the Chilean wine palm can be fermented into a palm wine or, as is more common today, concentrated into a sweet syrup (palm honey) for culinary uses. In order to obtain the sap, the trunks are felled and the crown cut from the apex of the stem. The sap then drains out over a period lasting several months, sometimes yielding more than 300 litres. In addition to production of palm honey, the edible seeds are also harvested and the leaves are used to make baskets.
+Millennium Seed Bank: Seed storage
+
+Kew's Millennium Seed Bank Partnership aims to save plant life world wide, focusing on plants under threat and those of most use in the future. Seeds are dried, packaged and stored at a sub-zero temperature in our seed bank vault.
+
+A collection of Jubaea chilensis seeds is held in Kew's Millennium Seed Bank based at Wakehurst in West Sussex.
+
+See Kew's Seed Information Database for further information on Jubaea chilensis seeds
+
+Cultivation
+Jubaea chilensis is widely cultivated in warm temperate regions of the world as a magnificent ornamental. Adventurous gardeners in the southern parts of the UK are also finding it relatively hardy.
+
+This species at Kew
+An enormous specimen was grown in Kew's Temperate House. Raised from seed in 1846, it was widely believed to be the tallest glasshouse plant and certainly the largest palm under glass. Unfortunately it had to be removed as it outgrew its spot, but new specimens have been grown from the seed of this same tree.
+Distribution
+    Chile
+Ecology
+    Occurs at low elevations in dry river valleys or open hillsides, in seasonally dry regions with a Mediterranean climate.
+Conservation
+    Classified as Vulnerable (VU) A1cd on the IUCN Red List.
+Hazards
+
+
+None recorded
+
+[KSP]
+### According to IUCN Categories
+
+IUCN Red List of Threatened Species https://www.iucnredlist.org/species/38586/2880356
+
+Conservation
+    EN - endangered
+[IUCN]
+
+## Uses
+
+### According to Kew Species Profiles
+
+Use
+    Production of palm honey.
+[KSP]
+
+## Common Names
+
+  *   * EBC
+  * KSP
+  * LCD
+
+English
+    Chilean wine palm
+english
+    Chilean wine palm
+unknown
+    Chilian palm, palm honey

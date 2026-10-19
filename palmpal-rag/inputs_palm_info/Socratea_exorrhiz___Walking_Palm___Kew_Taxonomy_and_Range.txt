@@ -1,0 +1,95 @@
+Source: https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:1200702-2/general-information
+
+# Socratea exorrhiza (Mart.) H.Wendl.
+
+First published in Bonplandia (Hannover) 8: 103 (1860)
+
+This species is accepted
+
+The native range of this species is SE. Nicaragua to S. Tropical America. It is a tree and grows primarily in the wet tropical biome. It is used as animal food and a medicine, has environmental uses and social uses and for fuel and food.
+
+  * Taxonomy
+  * Images
+  * General information
+
+  * Descriptions
+  * Uses
+  * Common Names
+## Descriptions
+
+Includes data from the synonyms:
+
+  * Iriartea exorrhiza Mart.
+### According to Catálogo de Plantas y Líquenes de Colombia
+
+Bernal, R., Gradstein, S.R. & Celis, M. (eds.). 2015. Catálogo de plantas y líquenes de Colombia. Instituto de Ciencias Naturales, Universidad Nacional de Colombia, Bogotá. http://catalogoplantasdecolombia.unal.edu.co
+Distribution
+    Nativa en Colombia; Alt. 0 - 1150 m.; Amazonia, Andes, Guayana y Serranía de La Macarena, Orinoquia, Pacífico, Valle del Magdalena.
+Morphology General Habit
+    Árbol, palma solitaria
+Conservation
+    Preocupación Menor
+[CPLC]
+### According to Useful Plants and Fungi of Colombia
+Distribution
+    Biogeografic region: Amazonia, Andean, Guiana Shield, Orinoquia, Pacific. Elevation range: 0–1150 m a.s.l. Native to Colombia. Colombian departments: Amazonas, Antioquia, Arauca, Bolívar, Caquetá, Casanare, Cauca, Chocó, Córdoba, Guainía, Guaviare, Meta, Nariño, Norte de Santander, Putumayo, Risaralda, Santander, Valle del Cauca, Vaupés, Vichada.
+Conservation
+    National Red List of Colombia (2021): LC.
+Habit
+    Tree, Solitary palm.
+Ecology
+    Habitat according IUCN Habitats Classification: forest and woodland, shrubland, native grassland, wetlands (inland), artificial - terrestrial.
+Vernacular
+    Anaku tsatsavó (Cofán), Araco (Achagua), Arra sĩi (Emberá), Bonbon (Siona), Chuapo (Achagua), Crespa (Achagua), Dorida (Uitoto), Ebáñi maihóbariño (Cubeo)
+[UPFC]
+### According to Angiosperm Extinction Risk Predictions v1
+
+Extinction risk predictions for the world's flowering plants to support their conservation (2024). Bachman, S.P., Brown, M.J.M., Leão, T.C.C., Lughadha, E.N., Walker, B.E. https://nph.onlinelibrary.wiley.com/doi/full/10.1111/nph.19592
+
+Conservation
+    Predicted extinction risk: not threatened. Confidence: confident
+[AERP]
+### According to IUCN Categories
+
+IUCN Red List of Threatened Species https://www.iucnredlist.org/species/67557265/67557268
+
+Conservation
+    LC - least concern
+[IUCN]
+### According to Universidad Nacional de Colombia
+
+Bernal, R., G. Galeano, A. Rodríguez, H. Sarmiento y M. Gutiérrez. 2017. Nombres Comunes de las Plantas de Colombia. http://www.biovirtual.unal.edu.co/nombrescomunes/
+Vernacular
+    araco, araque, cachuda zancona, choapo, chonta, chonta pambil, chuapo, crespa, gualte macho, guasaina, jira, jira patona, jira zancona, macanilla, maquenque patudo, pachúa zancona, pachuba pequeña, pachuda zancona, palma araco, palma araña, palma choapo, palma mulata, palma patona, palma ralladora, palma zancona, patona, patuda, pona lisa, ponilla, raíza, rallador, ralladora, raspador, yaripa zancona, zanca de araña, zancona
+[UNAL]
+### According to Useful Plants and Fungi of Colombia under the synonym Iriartea exorrhiza
+
+Vernacular
+    Chonta, Igaicu (Muinane), Iguaajiu (Miraña), Poo-ko (Andoque), Zancona
+[UPFC]
+
+## Uses
+
+### According to Useful Plants and Fungi of Colombia
+
+Use Animal Food
+    Used as animal food.
+Use Environmental
+    Environmental uses.
+Use Fuel
+    Used for fuels.
+Use Food
+    Used for food.
+Use Materials
+    Used as material.
+Use Medicines
+    Medical uses.
+Use Social
+    Social uses.
+[UPFC]
+## Common Names
+
+  *   * EBC
+
+unknown
+    zanona palm
