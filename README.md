@@ -1,79 +1,172 @@
-# PalmPal
-AC215-E115 Final Project - Team PalmPal
+# PalmPal 🌴
 
-PALM PAL
- 
+**AC215/E115 Final Project — Team PalmPal**
 
-Background and Motivation
-Palm trees (family Arecaceae) represent one of the most ecologically resilient and economically significant plant families on Earth. Renowned for their aesthetic appeal and architectural utility in landscaping and scenery, palm dates serve as vital economic lifelines and a nutrient-dense food source. However, navigating complex botanical data to identify their diverse species, seeds (dates), and cultivation needs remains difficult for non-experts. This project aims to develop an educational and facilitating tool that leverages LLMs, ML, computer vision, and database technologies.
-The tool is intended for a range of stakeholders who today must navigate scattered and highly technical resources to identify palms and understand how to care for them. These stakeholders include students and educators learning botany, hobbyist and professional growers, landscapers and nursery staff, date farmers, and conservationists. The project is also motivated by our own interest in applying modern AI methods to a domain that is visually rich, economically important, and globally distributed.
+Identify a palm tree from a photo and chat about it. PalmPal pairs a **computer-vision classifier** that
+recognizes **32 palm species** with a **RAG chatbot** that answers questions grounded in curated palm
+references — so the predicted species can seed a grounded, educational conversation.
 
-Problem Statement (short)
-Develop an educational and facilitating tool that can identify various species of palm trees and interactively provide botanical information, utilizing LLMs, ML, computer vision, and database technologies.
+---
 
-Data Sources
-•	Source: Online open-source specialized botanical databases and indexes for palm trees, like Palmweb (Palms of the World Online) for authoritative taxonomy and species descriptions; open biodiversity image repositories such as iNaturalist and Pl@ntNet / PlantNet-300K; and field-collected pictures.
-•	Description: Palm trees botanical information, including images, species, classifications, distribution maps, and seeds (dates).
-•	Key attributes: High-resolution images, species, classifications, location, and general description.
-•	Relevance: Essential for accurate species identification and information delivery, using data embedding, an LLM chatbot, agents, and ML models. 
-•	Data quality concerns: Some label values from different data sources possibly have discrepancy, so data preprocessing and taxonomy reconciliation might be needed to cleanse data.
+## Architecture
 
-Scope, Objectives, and Preliminary Design
-•	Scope: Species identification via image recognition/ML; interactive educational support via LLM/Chatbot.
-•	Objectives:
-1.	Collect and preprocess a diverse dataset of palm tree images (with species, classifications, locations, and general descriptions).
-2.	Embed preprocessed data into vector DB; key attributes might be also saved into RDB to improve performance 
-3.	Develop a ML model to identify palm tree species.
-4.	Web based UI: 1) Take and upload pictures of palm trees; 2) AI assistant bot to interactively identify palm trees and provide info; 3) facilitating panel to browse data files, etc.
-5.	Scalable backend to handle multiple concurrent users 
-6.	Following course approach to develop and deploy using Docker containers
-•	Success metrics: target of >85% species-classification accuracy on a held-out test set; chatbot answers grounded in retrieved sources (assessed by manual relevance and factual-accuracy checks); and stable response latency under simulated concurrent load
-•	Preliminary Design
- 
-*Diagram drafted with assistance from ChatGPT.
-Minimum Components for a Good Project
-•	Large scale data: Varied dataset of palm tree images from multiple sources.
-•	Scalability: Backend must support multiple users simultaneously.
-•	Complex models: Build a ML model for species recognition.
-•	Computationally expensive inference: Vision-model inference for species recognition and embedding generation over a large image corpus are compute-intensive; a vector DB keeps query-time retrieval efficient and bounds the context sent to the LLM.
+The project has two run modes — a **build-once pipeline** and a **long-running app**:
 
-Learning Emphasis
-Practice course approach to build an end to end project utilizing data embedding, LLMs, chat bot, agents, ML models, Docker.
+```
+BUILD PIPELINE  (./run-pipeline.sh — runs start-to-finish, then exits)
+  iNaturalist API ─▶ data-collector ─▶ data-processor ─▶ model-training ─▶ models/model.keras
+                      (download/dedup)   (clean + split)    (EfficientNet)
+  palm docs ───────▶ [RAG indexing: chunk ─▶ embed ─▶ ChromaDB]   ← added when ready
 
-Application Mock Design
-•	UI function 1: Camera interface for capturing palm tree images.
-•	UI function 2: Chatbot interface to provide educational information.
-•	UI function 3: Other facilitating functions, like data folder/file browser.
- 
-*Mock-up drafted with assistance from ChatGPT.
-Research and Development	
-[1] https://palmweb.org/ 
-Palmweb (Palms of the World Online): Run by international palm diversity experts, this is the most authoritative public database available.
-[2] https://palmseedlings.com/species/
-A highly specialized digital visual archive. It meticulously charts the complete lifecycle of different palms.
-[3] Ferreira et al. (2020) Individual tree detection and species classification of Amazonian palms using UAV images and deep learning. Forest Ecology and Management, 475, 118397.
+APP  (docker compose up — stays running to serve users)
+  frontend ─▶ api-service (/predict, /chat) ─▶ model.keras + ChromaDB
+```
 
-Fun Factor
-Both project members love plants, so being able to apply ML techniques to plant classification will hopefully be fun and enjoyable!
+Each component is its own container (course `project-setup-template`), wired via `docker-compose.yml`,
+with per-container dependencies managed by **`uv`**.
 
-Limitations and Risks
-•	Fine-grained identification: Many palm species look highly similar, so identifying a species from a single user photo is error-prone, especially without flowers, fruit, or scale cues.
-•	Data quality and imbalance: Rare species may have few images, and labels or taxonomy can conflict across sources, requiring careful cleaning and reconciliation.
-•	LLM hallucination: The chatbot may produce inaccurate botanical facts; we mitigate this by grounding responses in retrieved, sourced data (RAG).
-•	Scope and resources: Training, hosting, and scaling within the course timeline and compute/budget limits may constrain dataset size and model complexity.
+---
 
-Tentative Milestones
-•	MS1 (due 9/29):
-o	Project proposal
-•	MS2 (due 10/20):
-o	Overall design; 
-o	Data collection and preprocessing; 
-o	Data embedding
-•	MS3 (due 11/12): 
-o	ML model development for palm tree identifying; 
-o	UI design and develop
-•	MS4 (due 12/01): 
-o	Scalable backend design and develop; 
-o	Integrate all components, end to end test, deploy
-•	MS5 (due 12/11): 
-o	Report, presentation, demo											
+## Repository structure
+
+```
+PalmPal/
+├── run-pipeline.sh          # one command: collect → process → train (+ RAG indexing later)
+├── docker-compose.yml       # all services (pipeline jobs + app services)
+├── .env.example             # copy to .env (gitignored) before running
+├── data/                    # images gitignored; species.csv + manifest.csv committed (snapshot)
+├── models/                  # trained models + metrics (gitignored)
+└── src/
+    ├── data-collector/      # iNaturalist image download
+    ├── data-processor/      # validate/dedup + train/val/test split
+    ├── model-training/      # transfer-learning baseline + benchmark harness
+    ├── api-service/         # FastAPI backend (/predict, /chat)        [in progress]
+    ├── frontend-app/        # minimal UI                               [in progress]
+    └── mcp-service/ ...      # stubs for later milestones
+```
+
+---
+
+## Quickstart
+
+### Prerequisites
+- **Docker Desktop** running
+- Copy the env template: `cp .env.example .env`
+- (RAG only) a GCP service-account key at `secrets/llm-service-account.json` — see `src/data-collector/README.md` / the RAG service README
+
+### Run the full pipeline (one command)
+```bash
+./run-pipeline.sh
+```
+Runs **collect → process → train** in containers, start-to-finish. Override any knob via env:
+```bash
+MODEL=densenet121 EPOCHS=10 SAMPLES_PER_CLASS=150 ./run-pipeline.sh
+```
+
+### Run a single stage
+```bash
+docker compose run --rm data-collector --all   # download images + build manifest
+docker compose run --rm data-processor         # clean + train/val/test split
+docker compose run --rm model-training         # train baseline
+```
+
+### Run the app (coming together this milestone)
+```bash
+docker compose up            # starts api-service + frontend + ChromaDB
+```
+
+### Local dev / GPU
+The containers are CPU-only. For fast training use a GPU host — locally on Apple Silicon via
+`tensorflow-metal` (see `src/model-training/README.md`), or Vertex AI (MS3). The baseline in this repo
+was trained on a Mac GPU.
+
+---
+
+## Pipeline components
+
+| Stage | Does | In → Out |
+|---|---|---|
+| **data-collector** | Downloads research-grade, **CC-licensed** iNaturalist photos for the top-32 palm species (selected: top 40 by observations → keep the 32 with the most CC photos); resizes to 512px; **content-deduped** and **idempotent** | API → `data/raw/`, `data/species.csv`, `data/manifest.csv` |
+| **data-processor** | Validates (drops corrupt), dedups, seeded **70/15/15 stratified split** | `data/raw/` → `data/processed/{train,val,test}/<species>/` + `splits.csv` |
+| **model-training** | Transfer-learning baseline **and** benchmark harness; every axis (`MODEL`, `WEIGHTS`, `SAMPLES_PER_CLASS`, `UNFREEZE`) is a config knob | `data/processed/` → `models/<run>/model.keras` + `metrics.json` |
+| **RAG indexing** *(in progress)* | chunk → embed (Gemini/Vertex) → load into ChromaDB | palm docs → populated vector DB |
+
+Each service has its own `README.md` with full details.
+
+---
+
+## Dataset
+
+- **32 palm species** (family Arecaceae), selected by Creative-Commons image availability.
+- **500 content-unique, CC-licensed images per species = 16,000 total** (~1.3 GB), resized to 512px.
+- Split **350 train / 75 val / 75 test** per class (11,200 / 2,400 / 2,400).
+
+**Data versioning:** the images are too large for git (gitignored), but `data/species.csv` (the species
+list) and `data/manifest.csv` (one row per image: photo ID, license, source URL) **are committed** — so
+the exact dataset is reproducible from the repo by re-running the collector.
+
+**Licensing:** only CC-licensed, research-grade photos are downloaded (`cc0, cc-by, cc-by-nc, cc-by-sa,
+cc-by-nc-sa`); all-rights-reserved photos are skipped. Each image's license is recorded in the manifest.
+
+---
+
+## Model & baseline results
+
+**Baseline:** EfficientNetB0, ImageNet weights, frozen backbone + trained head, 32 classes.
+
+| Metric | Value |
+|---|---|
+| Top-1 accuracy | **53.4%** |
+| Top-5 accuracy | **83.1%** |
+| Macro-F1 | **0.53** |
+
+Random guessing = 3.1% (1/32). This is a strong floor from a *frozen* backbone; per-class F1 ranges
+0.18–0.75, with look-alike palms (Trachycarpus, Sabal) hardest — i.e. fine-grained *similarity*, not data
+quantity, is the bottleneck. **Planned (MS3):** fine-tuning (unfreezing), **iNaturalist-pretrained**
+backbones, and an architecture × pretraining × images-per-class benchmark (all already config knobs).
+
+---
+
+## Milestone 2 status
+
+- [x] Virtual env / containers (per-service `uv` + Dockerfile)
+- [x] End-to-end **containerized pipeline, runnable with one command** (`./run-pipeline.sh`), verified
+- [x] Data ingestion + preprocessing (vision)
+- [x] Baseline model trained + experiment logs (`metrics.json`)
+- [x] Data/version tracking (committed manifest; gitignored images)
+- [ ] RAG indexing pipeline + one retrieval example *(in progress)*
+- [ ] Minimal app skeleton (UI ↔ backend) *(in progress)*
+- [ ] Screenshot of running instances
+
+---
+
+## Background & motivation
+
+Palm trees (Arecaceae) are ecologically and economically important, but identifying species and finding
+care information is hard for non-experts, who must navigate scattered, technical sources. PalmPal is an
+educational tool that combines computer vision (species ID from a photo) with a RAG chatbot (grounded
+botanical answers). Intended users include students and educators, hobbyist and professional growers,
+landscapers and nursery staff, date farmers, and conservationists.
+
+**Data sources:** iNaturalist (images), and authoritative references such as Palmweb (Palms of the World
+Online) for the RAG corpus.
+
+## Limitations & risks
+
+- **Fine-grained identification:** many palms look alike; single-photo ID is error-prone without flowers,
+  fruit, or scale cues.
+- **Data quality/imbalance:** rare species have fewer images; labels/taxonomy can conflict across sources.
+- **LLM hallucination:** mitigated by grounding chatbot answers in retrieved, sourced documents (RAG).
+- **Scope/resources:** training, hosting, and scaling are constrained by the course timeline and budget.
+
+## References
+
+1. Palmweb — Palms of the World Online: https://palmweb.org/
+2. Palm Seedlings species archive: https://palmseedlings.com/species/
+3. Ferreira et al. (2020). *Individual tree detection and species classification of Amazonian palms using
+   UAV images and deep learning.* Forest Ecology and Management, 475, 118397.
+
+---
+
+*Team PalmPal — AC215/E115.* Both members are plant enthusiasts applying modern AI to a visually rich,
+globally distributed domain. 🌴
