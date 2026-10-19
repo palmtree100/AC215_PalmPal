@@ -116,13 +116,14 @@ cc-by-nc-sa`); all-rights-reserved photos are skipped. Each image's license is r
 
 | Metric | Value |
 |---|---|
-| Top-1 accuracy | **53.4%** |
-| Top-5 accuracy | **83.1%** |
-| Macro-F1 | **0.53** |
+| Top-1 accuracy | **50.7%** |
+| Top-5 accuracy | **83.6%** |
+| Macro-F1 | **0.50** |
 
-Random guessing = 3.1% (1/32). This is a strong floor from a *frozen* backbone; per-class F1 ranges
-0.18–0.75, with look-alike palms (Trachycarpus, Sabal) hardest — i.e. fine-grained *similarity*, not data
-quantity, is the bottleneck. **Planned (MS3):** fine-tuning (unfreezing), **iNaturalist-pretrained**
+Random guessing = 3.1% (1/32). Trained on a **leakage-free, observation-grouped split** (all photos of one
+iNaturalist observation stay in a single split). This is a strong floor from a *frozen* backbone; per-class
+F1 ranges 0.22–0.74, with look-alike palms (Trachycarpus, Phoenix) hardest — i.e. fine-grained *similarity*,
+not data quantity, is the bottleneck. **Planned (MS3):** fine-tuning (unfreezing), **iNaturalist-pretrained**
 backbones, and an architecture × pretraining × images-per-class benchmark (all already config knobs).
 
 ---
