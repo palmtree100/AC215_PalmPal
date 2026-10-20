@@ -109,7 +109,8 @@ Each service has its own `README.md` with full details.
 
 - **32 palm species** (family Arecaceae), selected by Creative-Commons image availability.
 - **500 content-unique, CC-licensed images per species = 16,000 total** (~1.3 GB), resized to 512px.
-- Split **350 train / 75 val / 75 test** per class (11,200 / 2,400 / 2,400).
+- **Observation-grouped** split (uneven per class, by design — whole observations stay together):
+  **~11,214 train / 2,339 val / 2,447 test**.
 
 **Data versioning:** the images are too large for git (gitignored), but `data/species.csv` (the species
 list) and `data/manifest.csv` (one row per image: photo ID, license, source URL) **are committed** — so
@@ -126,13 +127,13 @@ cc-by-nc-sa`); all-rights-reserved photos are skipped. Each image's license is r
 
 | Metric | Value |
 |---|---|
-| Top-1 accuracy | **50.7%** |
-| Top-5 accuracy | **83.6%** |
-| Macro-F1 | **0.50** |
+| Top-1 accuracy | **51.9%** |
+| Top-5 accuracy | **83.3%** |
+| Macro-F1 | **0.51** |
 
 Random guessing = 3.1% (1/32). Trained on a **leakage-free, observation-grouped split** (all photos of one
 iNaturalist observation stay in a single split). This is a strong floor from a *frozen* backbone; per-class
-F1 ranges 0.22–0.74, with look-alike palms (Trachycarpus, Phoenix) hardest — i.e. fine-grained *similarity*,
+F1 ranges 0.23–0.73, with look-alike palms (Trachycarpus, Phoenix) hardest — i.e. fine-grained *similarity*,
 not data quantity, is the bottleneck. **Planned (MS3):** fine-tuning (unfreezing), **iNaturalist-pretrained**
 backbones, and an architecture × pretraining × images-per-class benchmark (all already config knobs).
 
