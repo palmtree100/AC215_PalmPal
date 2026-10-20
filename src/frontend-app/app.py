@@ -4,6 +4,12 @@ from PIL import Image
 
 from api_client import identify_palm, ask_palmpal, get_species
 
+
+def pretty_species(slug: str) -> str:
+    """Slug -> display name, e.g. 'acrocomia_aculeata' -> 'Acrocomia aculeata'."""
+    return slug.replace("_", " ").capitalize()
+
+
 st.set_page_config(
     page_title="PalmPal | Palm Tree Explorer",
     page_icon="🌴",
@@ -67,18 +73,19 @@ elif page == "📷 Identify a Palm":
                 species = result.get("species")
                 top5 = result.get("top5") or []
                 if species:
+                    name = pretty_species(species)
                     confidence = result.get("confidence")
                     if confidence is not None:
-                        st.success(f"**{species}** — {confidence:.1%} confidence")
+                        st.success(f"**{name}** — {confidence:.1%} confidence")
                     else:
-                        st.success(f"**{species}**")
+                        st.success(f"**{name}**")
                     # Palms look alike, so the right answer is often in #2–5.
                     others = top5[1:] if len(top5) > 1 else []
                     if others:
                         st.markdown("**Other likely matches:**")
                         for cand in others:
                             st.write(
-                                f"- {cand['species']} — "
+                                f"- {pretty_species(cand['species'])} — "
                                 f"{cand.get('confidence', 0):.1%} confidence"
                             )
                 else:
