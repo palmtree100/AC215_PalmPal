@@ -63,13 +63,25 @@ services:
     networks:
       - mlops-network
 
-  # Backend (FastAPI — currently serves mock_backend; swap to backend:app once models are wired)
+  # Backend (FastAPI — real vision inference via backend:app on the TF integration image).
+  # /api/identify runs the trained CNN. /api/chat (RAG) needs GCP creds + an indexed
+  # corpus; without them it returns 503, so the vision path works standalone.
   backend:
     build:
       context: ./src/frontend-app
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.integration
     container_name: palmpal-backend
-    command: python -m uvicorn mock_backend:app --host 0.0.0.0 --port 8000
+    command: python -m uvicorn backend:app --host 0.0.0.0 --port 8000
+    env_file:
+      - .env
+    environment:
+      - MODEL_DIR=/app/models/efficientnetb0_imagenet_n0_uf0
+      - CHROMADB_HOST=chromadb
+      - GCP_PROJECT=${GCP_PROJECT_ID:-}
+      - GOOGLE_APPLICATION_CREDENTIALS=${GOOGLE_APPLICATION_CREDENTIALS:-/secrets/llm-service-account.json}
+    volumes:
+      - ./models:/app/models:ro
+      - ./secrets:/secrets:ro
     ports:
       - "8000:8000"
     networks:
