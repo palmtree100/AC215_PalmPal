@@ -17,7 +17,10 @@ from google.genai import errors
 from langchain.text_splitter import CharacterTextSplitter
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from semantic_splitter import SemanticChunker
-import agent_tools
+try:
+    import agent_tools  # only needed for the --agent feature; not yet in the repo
+except ModuleNotFoundError:
+    agent_tools = None
 
 # Setup
 GCP_PROJECT = os.environ["GCP_PROJECT"]

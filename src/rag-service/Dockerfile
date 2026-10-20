@@ -16,6 +16,8 @@ ENV PYTHONUNBUFFERED=1
 # Tell uv to copy packages from the wheel into the site-packages
 ENV UV_LINK_MODE=copy
 ENV UV_PROJECT_ENVIRONMENT=/.venv
+# Put the venv on PATH so `python` is the venv's python (no need to `source activate`).
+ENV PATH="/.venv/bin:$PATH"
 
 # Ensure we have an up to date baseline, install dependencies and
 # create a user so we don't run the app as root
@@ -53,7 +55,8 @@ COPY --chown=app:app . ./
 
 RUN uv sync
 
-# Entry point
-ENTRYPOINT ["/bin/bash"]
-# Get into the uv virtual environment shell
-CMD ["-c", "source /.venv/bin/activate && exec bash"]
+# No bash entrypoint, so args run directly:
+#   docker compose run --rm rag-cli python cli.py --help
+# A bare `docker compose run --rm rag-cli` drops into an interactive shell (venv on PATH).
+ENTRYPOINT []
+CMD ["bash"]
