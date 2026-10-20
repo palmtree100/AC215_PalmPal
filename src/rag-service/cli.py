@@ -119,7 +119,7 @@ def load_text_embeddings(df, collection, batch_size=500):
         lambda x: hashlib.sha256(x.encode()).hexdigest()[:16])
     df["id"] = hashed_books + "-" + df["id"]
 
-    metadata = {"book": df["book"].iloc[0]}
+    metadata = {"book": df["book"].iloc[0], "source": df["book"].iloc[0]}
 
     # Process data in batches
     total_inserted = 0

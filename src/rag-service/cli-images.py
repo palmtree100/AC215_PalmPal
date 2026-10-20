@@ -16,7 +16,6 @@ from google.genai import types
 from langchain.text_splitter import CharacterTextSplitter
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from semantic_splitter import SemanticChunker
-import agent_tools
 
 # Setup
 GCP_PROJECT = os.environ["GCP_PROJECT"]
