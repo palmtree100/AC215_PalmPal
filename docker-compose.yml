@@ -96,6 +96,8 @@ services:
       context: ./src/rag-service
       dockerfile: Dockerfile
     container_name: palmpal-rag-cli
+    # Batch/interactive CLI — NOT started by `docker compose up`; invoked via `docker compose run`.
+    profiles: ["pipeline"]
     env_file:
       - .env
     environment:
@@ -118,6 +120,8 @@ services:
       context: ./src/data-collector
       dockerfile: Dockerfile
     container_name: palmpal-data-collector
+    # Batch job — NOT started by `docker compose up`; run via run-pipeline.sh / `docker compose run`.
+    profiles: ["pipeline"]
     env_file:
       - .env
     environment:
@@ -136,6 +140,8 @@ services:
       context: ./src/data-processor
       dockerfile: Dockerfile
     container_name: palmpal-data-processor
+    # Batch job — NOT started by `docker compose up`.
+    profiles: ["pipeline"]
     env_file:
       - .env
     environment:
@@ -154,6 +160,8 @@ services:
       context: ./src/model-training
       dockerfile: Dockerfile
     container_name: palmpal-model-training
+    # Batch job — NOT started by `docker compose up` (prevents accidental retrains).
+    profiles: ["pipeline"]
     env_file:
       - .env
     environment:
