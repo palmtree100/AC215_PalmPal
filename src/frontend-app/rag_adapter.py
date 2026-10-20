@@ -10,7 +10,8 @@ from google.genai import types
 
 
 CHROMADB_HOST = os.getenv("CHROMADB_HOST", "llm-rag-chromadb")
-CHROMADB_PORT = int(os.getenv("CHROMADB_PORT", "8000"))
+# CHROMADB_PORT = int(os.getenv("CHROMADB_PORT", "8000"))
+CHROMADB_PORT = int(os.getenv("CHROMADB_PORT", "8005"))
 
 GCP_PROJECT = os.getenv("GCP_PROJECT")
 GCP_LOCATION = os.getenv("GCP_LOCATION", "global")

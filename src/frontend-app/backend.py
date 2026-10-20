@@ -1,11 +1,15 @@
 
 """PalmPal FastAPI backend with Vision inference."""
+import os
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from pydantic import BaseModel
+import requests
 
 from vision_adapter import predict_palm
-from rag_adapter import ask_rag
+# from rag_adapter import ask_rag
+
+RAG_API_URL = os.getenv("RAG_API_URL", "http://rag-api:8001/api/chat")
 
 app = FastAPI(title="PalmPal API")
 
@@ -55,20 +59,29 @@ async def identify(file: UploadFile = File(...)):
 @app.post("/api/chat")
 def chat(request: ChatRequest):
     try:
-        return ask_rag(request.question)
-
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=str(exc)
-        ) from exc
-
-    except Exception as exc:
-        print(f"RAG integration error: {exc}")
+        response = requests.post(
+            RAG_API_URL,
+            json={"question": request.question},
+            timeout=60,
+        )
+    except requests.RequestException as exc:
+        print(f"RAG API connection error: {exc}")
         raise HTTPException(
             status_code=503,
             detail="RAG service is currently unavailable."
         ) from exc
+
+    if not response.ok:
+        try:
+            detail = response.json().get("detail", response.text)
+        except ValueError:
+            detail = response.text
+        raise HTTPException(
+            status_code=response.status_code,
+            detail=detail,
+        )
+
+    return response.json()
 
 
 @app.get("/api/species")

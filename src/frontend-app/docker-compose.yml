@@ -1,0 +1,29 @@
+
+services:
+  ui:
+    build: .
+    command: python -m streamlit run app.py --server.address=0.0.0.0
+    ports:
+      - "8501:8501"
+    environment:
+      PALMPAL_API_URL: http://backend:8005
+    depends_on:
+      - backend
+    networks:
+      - llm-rag-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.integration
+    command: python -m uvicorn backend:app --host 0.0.0.0 --port 8005
+    ports:
+      - "8005:8005"
+    environment:
+      RAG_API_URL: http://rag-api:8001/api/chat
+    networks:
+      - llm-rag-network
+
+networks:
+  llm-rag-network:
+    external: true

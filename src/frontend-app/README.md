@@ -14,10 +14,10 @@ to a FastAPI backend over HTTP.
 
 ## Architecture
 
-Streamlit UI → FastAPI → Mock Responses
+Streamlit UI → PalmPal backend → PalmPal RAG API → ChromaDB + Gemini
 
-The current backend provides placeholder responses.
-The real Vision and RAG models are not yet connected.
+The backend forwards chat requests to the RAG API on `llm-rag-network`.
+GCP credentials and project configuration are owned by the RAG service.
 
 ## Run with Docker
 
@@ -31,9 +31,14 @@ From the `palmpal-ui` directory:
 docker compose up --build
 ```
 
+Start the RAG service first from `palmpal-rag` with
+`docker compose up -d rag-api`; its Compose project creates the shared
+`llm-rag-network`.
+
 Open:
 - Streamlit UI: http://localhost:8501
-- FastAPI docs: http://localhost:8000/docs
+- PalmPal API docs: http://localhost:8005/docs
+- RAG API docs: http://localhost:8001/docs
 
 Stop the services:
 
@@ -54,9 +59,5 @@ docker compose down
 
 The UI uses `api_client.py` to communicate with the backend.
 
-The mock backend in `mock_backend.py` should eventually
-be replaced or extended to call the team's real Vision
-and RAG pipelines while preserving the API contracts.
-
-No real model predictions or RAG-generated answers
-are currently provided by this module.
+Chat responses come from the PalmPal RAG service; palm identification remains
+dependent on the trained model and its configured model files.
