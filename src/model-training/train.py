@@ -105,6 +105,34 @@ def build_model(num_classes, constructor, size):
     return tf.keras.Model(base.input, outputs, name=RUN_NAME)
 
 
+class ValMacroF1(tf.keras.callbacks.Callback):
+    """Per-epoch macro-F1 on the validation set (one predict/epoch).
+
+    Keras history already tracks train/val loss + accuracy; this adds the
+    per-epoch val macro-F1 needed for the learning-curve figure. Values are
+    kept in `self.scores` and also injected into `logs` so the History
+    callback records them under "val_macro_f1".
+    """
+
+    def __init__(self, val_ds):
+        super().__init__()
+        self.val_ds = val_ds
+        # val_ds is not shuffled, so the label order is stable — grab it once.
+        self.y_true = np.concatenate([y.numpy() for _, y in val_ds], axis=0)
+        self.scores = []
+
+    def on_epoch_end(self, epoch, logs=None):
+        logs = logs if logs is not None else {}
+        try:
+            from sklearn.metrics import f1_score
+        except ImportError:
+            return
+        y_pred = np.argmax(self.model.predict(self.val_ds, verbose=0), axis=1)
+        f1 = float(f1_score(self.y_true, y_pred, average="macro", zero_division=0))
+        self.scores.append(f1)
+        logs["val_macro_f1"] = f1
+
+
 def main():
     reg = model_registry()
     if MODEL not in reg:
@@ -142,7 +170,11 @@ def main():
         metrics=["accuracy", tf.keras.metrics.SparseTopKCategoricalAccuracy(k=5, name="top5")],
     )
 
-    callbacks = [tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=PATIENCE, restore_best_weights=True)]
+    val_macro_f1_cb = ValMacroF1(val_ds)
+    callbacks = [
+        val_macro_f1_cb,
+        tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=PATIENCE, restore_best_weights=True),
+    ]
     if wandb:
         try:
             from wandb.integration.keras import WandbMetricsLogger
@@ -150,7 +182,7 @@ def main():
         except Exception:
             pass
 
-    model.fit(train_ds, validation_data=val_ds, epochs=EPOCHS, callbacks=callbacks)
+    history = model.fit(train_ds, validation_data=val_ds, epochs=EPOCHS, callbacks=callbacks)
 
     # ---- evaluate on the held-out test set ----
     test_eval = model.evaluate(test_ds, return_dict=True)
@@ -183,6 +215,12 @@ def main():
     model.save(OUTPUT_DIR / "model.keras")
     with open(OUTPUT_DIR / "metrics.json", "w") as f:
         json.dump(metrics, f, indent=2)
+
+    # ---- per-epoch learning-curve history (train/val loss + accuracy + val macro-F1) ----
+    hist = {k: [float(v) for v in vals] for k, vals in history.history.items()}
+    hist.setdefault("val_macro_f1", [float(v) for v in val_macro_f1_cb.scores])
+    with open(OUTPUT_DIR / "history.json", "w") as f:
+        json.dump(hist, f)
 
     print(f"\n[{RUN_NAME}] test top-1={metrics['test_top1']:.3f} top-5={metrics['test_top5']:.3f} macro-F1={macro_f1}")
     print(f"Saved model + metrics to {OUTPUT_DIR}")
