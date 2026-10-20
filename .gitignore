@@ -102,6 +102,11 @@ logs/
 
 # Docker
 docker-compose.override.yml
+docker-volumes/
+
+# RAG generated artifacts (corpus .txt inputs ARE committed; embeddings/chunks/vector-store are not)
+outputs_palm_info/
+outputs_palm_info_univ/
 
 # Testing
 .pytest_cache/
