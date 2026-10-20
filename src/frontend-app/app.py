@@ -64,9 +64,15 @@ elif page == "📷 Identify a Palm":
 
                 if result.get("mock"):
                     st.info("Demo backend response — not a real prediction.")
-                st.write(result.get("message", "Response received."))
-                if result.get("species"):
-                    st.success(f"Species: {result['species']}")
+                species = result.get("species")
+                if species:
+                    confidence = result.get("confidence")
+                    if confidence is not None:
+                        st.success(f"Species: {species} ({confidence:.1%})")
+                    else:
+                        st.success(f"Species: {species}")
+                else:
+                    st.write(result.get("message", "Response received."))
             except Exception as e:
                 st.error(f"Backend connection failed: {e}")
 
