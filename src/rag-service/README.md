@@ -69,6 +69,19 @@ container. Run the `python` commands in the steps below from that shell.
 ChromaDB is available at `llm-rag-chromadb:8000`; its data is persisted in
 `docker-volumes/chromadb`.
 
+To run the RAG chat API for the PalmPal UI, set the RAG credentials in the
+same Git Bash/WSL shell, then start the service:
+
+```bash
+export GCP_PROJECT="your-google-cloud-project"
+export GOOGLE_APPLICATION_CREDENTIALS="/secrets/llm-service-account.json"
+docker compose up -d rag-api
+```
+
+The API is available at `http://localhost:8001/api/chat` and accepts a JSON
+body containing a `question`. The UI backend can reach it at
+`http://rag-api:8001/api/chat` on the shared `llm-rag-network`.
+
 ## Text RAG flow
 
 The text pipeline uses `inputs_palm_info` as its source and writes intermediate

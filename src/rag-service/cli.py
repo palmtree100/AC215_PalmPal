@@ -6,6 +6,7 @@ import time
 import glob
 import hashlib 
 import chromadb
+from functools import lru_cache
 
 # Vertex AI
 from google import genai
@@ -17,10 +18,7 @@ from google.genai import errors
 from langchain.text_splitter import CharacterTextSplitter
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from semantic_splitter import SemanticChunker
-try:
-    import agent_tools  # only needed for the --agent feature; not yet in the repo
-except ModuleNotFoundError:
-    agent_tools = None
+# import agent_tools
 
 # Setup
 GCP_PROJECT = os.environ["GCP_PROJECT"]
@@ -119,7 +117,7 @@ def load_text_embeddings(df, collection, batch_size=500):
         lambda x: hashlib.sha256(x.encode()).hexdigest()[:16])
     df["id"] = hashed_books + "-" + df["id"]
 
-    metadata = {"book": df["book"].iloc[0], "source": df["book"].iloc[0]}
+    metadata = {"book": df["book"].iloc[0]}
 
     # Process data in batches
     total_inserted = 0
@@ -314,7 +312,6 @@ def query(method="char-split"):
     print("Query:", query)
     print("\n\nResults:", results)
 
-
 def chat(method="char-split"):
     print("chat()")
 
@@ -351,6 +348,73 @@ def chat(method="char-split"):
     generated_text = response.text
 
     print("LLM Response:", generated_text)
+
+
+def chat_a(question, method="char-split"):
+    # Connect to chroma DB
+    client = chromadb.HttpClient(host=CHROMADB_HOST, port=CHROMADB_PORT)
+    # Get a collection object from an existing collection, by name. If it doesn't exist, create it.
+    collection_name = f"{method}-collection"
+
+    question = question.strip()
+    if not question:
+        raise ValueError("Question cannot be empty.")
+
+    # Get the collection
+    collection = client.get_collection(name=collection_name)
+    result_count = collection.count()
+    if not result_count:
+        return {
+            "answer": "I couldn't find relevant information in the palm knowledge base.",
+            "sources": [],
+            "mock": False,
+        }
+
+    query_embedding = generate_query_embedding(question)
+    # Query based on embedding value
+    results = collection.query(
+        query_embeddings=[query_embedding],
+        n_results=min(10, result_count),
+        include=["documents", "metadatas"]
+    )
+
+    documents = results.get("documents", [[]])[0]
+    if not documents:
+        return {
+            "answer": "I couldn't find relevant information in the palm knowledge base.",
+            "sources": [],
+            "mock": False,
+        }
+
+    context = "\n\n".join(documents)
+    prompt = f"""
+You are PalmPal, an educational assistant about palm trees.
+
+Answer the user's question using only the retrieved context.
+If the context is insufficient, clearly say so.
+Do not invent facts.
+
+Retrieved context:
+{context}
+
+User question:
+{question}
+"""
+    response = llm_client.models.generate_content(
+        model=GENERATIVE_MODEL, contents=prompt
+    )
+
+    metadata = results.get("metadatas") or [[]]
+    sources = [
+        item.get("source")
+        for item in metadata[0]
+        if item and item.get("source")
+    ]
+    return {
+        "answer": response.text or "No response generated.",
+        "sources": list(dict.fromkeys(sources)),
+        "mock": False,
+    }
 
 
 def chatting(method="char-split"):
@@ -418,6 +482,7 @@ def get(method="char-split"):
 
 def agent(method="char-split"):
     print("agent()")
+    import agent_tools
 
     # Connect to chroma DB
     client = chromadb.HttpClient(host=CHROMADB_HOST, port=CHROMADB_PORT)
