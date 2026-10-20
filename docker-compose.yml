@@ -32,12 +32,11 @@ services:
     ports:
       - "${CHROMA_PORT:-8001}:8000"
     volumes:
-      - chroma_data:/chroma/chroma
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v2/heartbeat"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      # Chroma 1.x persists to /data (NOT /chroma/chroma) — mount must match or the index is lost on restart.
+      - chroma_data:/data
+    # No healthcheck: the chroma image ships no curl/wget/python to run one, so any
+    # command-based check always fails ("unhealthy") even though Chroma serves fine
+    # on :8000 (/api/v2/heartbeat). Dependents use plain depends_on (started).
     networks:
       mlops-network:
         # Alias so the RAG CLI reaches ChromaDB at the hostname its code expects
