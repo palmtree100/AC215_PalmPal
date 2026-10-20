@@ -34,7 +34,7 @@ services:
     volumes:
       - chroma_data:/chroma/chroma
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v2/heartbeat"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -142,6 +142,7 @@ services:
       - RAW_DIR=/app/data/raw
       - PROCESSED_DIR=/app/data/processed
       - SPECIES_CSV=/app/data/species.csv
+      - MANIFEST_CSV=/app/data/manifest.csv
     volumes:
       - ./data:/app/data
     networks:
