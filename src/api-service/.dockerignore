@@ -17,9 +17,8 @@ venv
 env
 ENV
 
-# uv
+# uv (keep uv.lock IN the image — the Dockerfile needs it for `uv sync --frozen`)
 .uv
-uv.lock
 
 # Testing
 .pytest_cache

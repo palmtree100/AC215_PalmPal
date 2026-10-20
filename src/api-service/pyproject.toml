@@ -1,0 +1,20 @@
+[project]
+name = "api-service"
+version = "0.1.0"
+description = "PalmPal — app gateway: vision inference (/api/identify) + chat proxy (/api/chat) to rag-api"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pydantic>=2,<3",
+    "requests>=2.31,<3",
+    "python-multipart>=0.0.9,<1",
+    "pillow>=10,<13",
+    "numpy>=1.26,<2.2",
+    # Must match model-training's TF (model trained on 2.16–2.17); newer TF/Keras changes
+    # EfficientNet preprocessing/model-loading and breaks predictions (train/serve parity).
+    "tensorflow>=2.16,<2.18",
+]
+
+[tool.uv]
+package = false
