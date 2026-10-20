@@ -19,7 +19,8 @@ BUILD PIPELINE  (./run-pipeline.sh — runs start-to-finish, then exits)
   palm docs ───────▶ [RAG indexing: chunk ─▶ embed ─▶ ChromaDB]   ← added when ready
 
 APP  (docker compose up — stays running to serve users)
-  frontend ─▶ api-service (/predict, /chat) ─▶ model.keras + ChromaDB
+  frontend-app (Streamlit) ─▶ backend (FastAPI) ─▶ vision model + ChromaDB
+  rag-service: chunk ─▶ embed (Gemini/Vertex) ─▶ ChromaDB   (run: docker compose run --rm rag-cli)
 ```
 
 Each component is its own container (course `project-setup-template`), wired via `docker-compose.yml`,
@@ -40,9 +41,9 @@ PalmPal/
     ├── data-collector/      # iNaturalist image download
     ├── data-processor/      # validate/dedup + train/val/test split
     ├── model-training/      # transfer-learning baseline + benchmark harness
-    ├── api-service/         # FastAPI backend (/predict, /chat)        [in progress]
-    ├── frontend-app/        # minimal UI                               [in progress]
-    └── mcp-service/ ...      # stubs for later milestones
+    ├── rag-service/         # RAG: chunk → embed (Gemini/Vertex) → ChromaDB + chat CLI
+    ├── frontend-app/        # Streamlit UI + FastAPI backend (mock until models wired)
+    └── api-service/ ...     # stubs for later milestones
 ```
 
 ---
@@ -70,9 +71,16 @@ docker compose run --rm data-processor         # clean + train/val/test split
 docker compose run --rm model-training         # train baseline
 ```
 
-### Run the app (coming together this milestone)
+### Run the app
 ```bash
-docker compose up            # starts api-service + frontend + ChromaDB
+docker compose up            # starts frontend-app (UI) + backend (API) + ChromaDB
+```
+UI at http://localhost:8501, API docs at http://localhost:8000/docs. The backend currently
+returns **mock** responses; wiring the real vision model + RAG is in progress.
+
+### Index the RAG corpus
+```bash
+docker compose run --rm rag-cli python cli.py --help    # chunk → embed → load ChromaDB
 ```
 
 ### Local dev / GPU
@@ -135,8 +143,8 @@ backbones, and an architecture × pretraining × images-per-class benchmark (all
 - [x] Data ingestion + preprocessing (vision)
 - [x] Baseline model trained + experiment logs (`metrics.json`)
 - [x] Data/version tracking (committed manifest; gitignored images)
-- [ ] RAG indexing pipeline + one retrieval example *(in progress)*
-- [ ] Minimal app skeleton (UI ↔ backend) *(in progress)*
+- [x] RAG service (corpus → chunk → embed → ChromaDB); retrieval example *(in progress)*
+- [x] Minimal app skeleton — Streamlit UI ↔ FastAPI backend (mock responses; real models pending)
 - [ ] Screenshot of running instances
 
 ---
