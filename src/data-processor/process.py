@@ -97,7 +97,15 @@ def main():
 
     obs_map = load_observation_map()
     if not obs_map:
-        print("! manifest not found — falling back to per-photo grouping (leakage possible)")
+        msg = (f"manifest not found at {MANIFEST_CSV} — cannot build leakage-free "
+               "observation-grouped splits")
+        if os.environ.get("ALLOW_PHOTO_SPLIT", "false").lower() != "true":
+            raise SystemExit(
+                f"ERROR: {msg}.\n"
+                "Run data-collector first (it writes data/manifest.csv), or set "
+                "ALLOW_PHOTO_SPLIT=true to allow per-photo splitting (LEAKAGE POSSIBLE)."
+            )
+        print(f"! {msg}; ALLOW_PHOTO_SPLIT=true -> per-photo grouping (LEAKAGE POSSIBLE)")
 
     rows = []
     totals = {"train": 0, "val": 0, "test": 0}
