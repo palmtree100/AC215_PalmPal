@@ -1,20 +1,10 @@
 #!/bin/bash
-
-# exit immediately if a command exits with a non-zero status
+# Run the RAG service container. Run from the repo root.
+#   ./src/rag-service/docker-shell.sh                      # interactive uv shell
+#   ./src/rag-service/docker-shell.sh python cli.py --help
+# GCP creds come from .env (GCP_PROJECT_ID, GOOGLE_APPLICATION_CREDENTIALS)
+# and the key mounted from ./secrets. Needs the chromadb service for indexing/query.
 set -e
 export MSYS_NO_PATHCONV=1
 
-# Set variables  
-# export GCP_PROJECT="ac215-project" # CHANGE TO YOUR PROJECT ID
-export GCP_PROJECT="e115-508704" # CHANGE TO YOUR PROJECT ID
-export GOOGLE_APPLICATION_CREDENTIALS="/secrets/llm-service-account.json"
-# export IMAGE_NAME="palmpal-cli"
-export IMAGE_NAME="llm-rag-cli"
-
-# Run all containers using docker compose run --rm
-# docker compose run --rm $IMAGE_NAME
-
-# Rebuild image and Run all containers using docker compose run --rm
-docker compose run --rm --build $IMAGE_NAME
-
-
+docker compose run --rm --build rag-cli "$@"

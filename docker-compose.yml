@@ -39,11 +39,64 @@ services:
       timeout: 5s
       retries: 5
     networks:
+      mlops-network:
+        # Alias so the RAG CLI reaches ChromaDB at the hostname its code expects
+        # (src/rag-service hardcodes CHROMADB_HOST="llm-rag-chromadb").
+        aliases:
+          - llm-rag-chromadb
+
+  # --- App services (long-running; `docker compose up`) ------------------------
+
+  # Frontend (Streamlit UI)
+  frontend-app:
+    build:
+      context: ./src/frontend-app
+      dockerfile: Dockerfile
+    container_name: palmpal-frontend
+    command: python -m streamlit run app.py --server.address=0.0.0.0
+    environment:
+      PALMPAL_API_URL: http://backend:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - backend
+    networks:
       - mlops-network
 
-  # NOTE: api-service, mcp-server, and the frontend are not implemented yet (no Dockerfiles),
-  # so they are omitted here to keep `docker compose up` working for the built services.
-  # Re-add them (original template config is in git history) once their Dockerfiles exist.
+  # Backend (FastAPI — currently serves mock_backend; swap to backend:app once models are wired)
+  backend:
+    build:
+      context: ./src/frontend-app
+      dockerfile: Dockerfile
+    container_name: palmpal-backend
+    command: python -m uvicorn mock_backend:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    networks:
+      - mlops-network
+
+  # RAG CLI (batch job — chunk -> embed (Gemini/Vertex) -> load ChromaDB; also query/chat)
+  #   docker compose run --rm rag-cli python cli.py --help
+  rag-cli:
+    build:
+      context: ./src/rag-service
+      dockerfile: Dockerfile
+    container_name: palmpal-rag-cli
+    env_file:
+      - .env
+    environment:
+      # Musa's code reads GCP_PROJECT; the repo's .env names it GCP_PROJECT_ID.
+      - GCP_PROJECT=${GCP_PROJECT_ID:-}
+      - GOOGLE_APPLICATION_CREDENTIALS=${GOOGLE_APPLICATION_CREDENTIALS:-/secrets/llm-service-account.json}
+    volumes:
+      - ./secrets:/secrets
+      - ./src/rag-service:/app
+    depends_on:
+      - chromadb
+    networks:
+      - mlops-network
+
+  # --- Batch pipeline jobs (run to completion; see run-pipeline.sh) -------------
 
   # Data Collector (batch job — downloads iNaturalist palm images)
   data-collector:
