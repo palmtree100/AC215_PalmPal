@@ -80,11 +80,18 @@ def predict_palm(image_bytes: bytes):
 
     probabilities = model.predict(batch, verbose=0)[0]
 
-    predicted_index = int(np.argmax(probabilities))
-    confidence = float(probabilities[predicted_index])
+    # Top-5 candidates, highest probability first (palms look alike -> top-5 is far more
+    # likely to contain the right species than top-1; the UI shows them as a shortlist).
+    top_k = min(5, len(classes))
+    top_indices = np.argsort(probabilities)[::-1][:top_k]
+    top5 = [
+        {"species": classes[int(i)], "confidence": float(probabilities[int(i)])}
+        for i in top_indices
+    ]
 
     return {
-        "species": classes[predicted_index],
-        "confidence": confidence,
+        "species": top5[0]["species"],       # top-1 (kept for backward compatibility)
+        "confidence": top5[0]["confidence"],
+        "top5": top5,
         "mock": False,
     }
