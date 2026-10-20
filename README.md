@@ -16,11 +16,11 @@ The project has two run modes — a **build-once pipeline** and a **long-running
 BUILD PIPELINE  (./run-pipeline.sh — runs start-to-finish, then exits)
   iNaturalist API ─▶ data-collector ─▶ data-processor ─▶ model-training ─▶ models/model.keras
                       (download/dedup)   (clean + split)    (EfficientNet)
-  palm docs ───────▶ [RAG indexing: chunk ─▶ embed ─▶ ChromaDB]   ← added when ready
+  palm docs ───────▶ rag-cli: chunk ─▶ embed (Gemini/Vertex) ─▶ ChromaDB
 
 APP  (docker compose up — stays running to serve users)
-  frontend-app (Streamlit) ─▶ backend (FastAPI) ─▶ vision model + ChromaDB
-  rag-service: chunk ─▶ embed (Gemini/Vertex) ─▶ ChromaDB   (run: docker compose run --rm rag-cli)
+  frontend-app (Streamlit UI) ─▶ api-service (gateway) ─┬▶ vision model   (/api/identify, local)
+                                                        └▶ rag-api ─▶ ChromaDB + Gemini/Vertex  (/api/chat)
 ```
 
 Each component is its own container (course `project-setup-template`), wired via `docker-compose.yml`,
@@ -41,9 +41,10 @@ PalmPal/
     ├── data-collector/      # iNaturalist image download
     ├── data-processor/      # validate/dedup + train/val/test split
     ├── model-training/      # transfer-learning baseline + benchmark harness
-    ├── rag-service/         # RAG: chunk → embed (Gemini/Vertex) → ChromaDB + chat CLI
-    ├── frontend-app/        # Streamlit UI + FastAPI backend (mock until models wired)
-    └── api-service/ ...     # stubs for later milestones
+    ├── rag-service/         # RAG: index CLI (cli.py) + rag-api (api.py); Gemini/Vertex + ChromaDB
+    ├── api-service/         # app gateway (FastAPI): vision /api/identify + /api/chat proxy → rag-api
+    ├── frontend-app/        # Streamlit UI only
+    └── mcp-service/ ...      # stubs for later milestones
 ```
 
 ---
@@ -73,10 +74,11 @@ docker compose run --rm model-training         # train baseline
 
 ### Run the app
 ```bash
-docker compose up            # starts frontend-app (UI) + backend (API) + ChromaDB
+docker compose up            # starts frontend-app (UI) + api-service + rag-api + ChromaDB
 ```
-UI at http://localhost:8501, API docs at http://localhost:8000/docs. The backend currently
-returns **mock** responses; wiring the real vision model + RAG is in progress.
+UI at http://localhost:8501, API docs at http://localhost:8000/docs. `/api/identify` runs the
+local vision model; `/api/chat` proxies to **rag-api** (ChromaDB + Gemini/Vertex). Chat needs a
+GCP key in `secrets/` and an indexed corpus (`run-pipeline.sh` or the `rag-cli` index step).
 
 ### Index the RAG corpus
 ```bash
