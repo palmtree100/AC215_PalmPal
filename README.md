@@ -2,8 +2,6 @@
 
 **AC215/E115 Final Project — Team PalmPal**
 
-This is a test change for demonstration purposes.
-
 Identify a palm tree from a photo and chat about it. PalmPal pairs a **computer-vision classifier** that
 recognizes **32 palm species** with a **RAG chatbot** that answers questions grounded in curated palm
 references — so the predicted species can seed a grounded, educational conversation.
