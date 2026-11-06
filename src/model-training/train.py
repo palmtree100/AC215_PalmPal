@@ -1,13 +1,19 @@
-"""PalmPal model-training — transfer-learning baseline + benchmark harness (TF/Keras).
+"""PalmPal model-training — transfer-learning baseline + benchmark harness (PyTorch + timm).
 
 Everything that varies across the MS3 benchmark is an environment-variable knob:
-  MODEL              architecture (efficientnetb0|efficientnetb3|densenet121|convnext_tiny|mobilenetv2|resnet50)
-  WEIGHTS           pretraining source ("imagenet" or "none")
-  SAMPLES_PER_CLASS learning-curve control (0 = all train images; >0 = subsample per class)
-  UNFREEZE          fine-tune depth (top-N base layers to unfreeze; 0 = frozen backbone / head only)
+  MODEL              architecture (efficientnetb0|efficientnetb3|densenet121|convnext_tiny|mobilenetv2|resnet50,
+                     or any raw timm model name, e.g. "efficientnet_b0.ra_in1k")
+  WEIGHTS            pretraining source ("imagenet" -> timm pretrained weights, or "none")
+  SAMPLES_PER_CLASS  learning-curve control (0 = all train images; >0 = subsample per class)
+  UNFREEZE           fine-tune depth (top-N backbone leaf layers to unfreeze; 0 = frozen backbone / head only)
 
 Reads data/processed/{train,val,test}/<class>/*.jpg (from data-processor).
-Writes the trained model + metrics.json to OUTPUT_DIR.
+Writes the trained model (model.pt) + metrics.json + history.json to OUTPUT_DIR.
+
+Why timm: it gives one clean API over many backbones (incl. iNaturalist / BioCLIP
+pretraining later), builds the right classification head for num_classes, and reports
+each model's expected input size + normalization so training and serving preprocess
+pixels identically (train/serve parity).
 """
 import json
 import os
@@ -15,7 +21,13 @@ import random
 from pathlib import Path
 
 import numpy as np
-import tensorflow as tf
+import torch
+import torch.nn as nn
+from torch.utils.data import DataLoader, Subset
+from torchvision import transforms
+from torchvision.datasets import ImageFolder
+
+import timm
 
 # ---------------- config ----------------
 PROCESSED_DIR = Path(os.environ.get("PROCESSED_DIR", "data/processed"))
@@ -23,7 +35,7 @@ MODEL = os.environ.get("MODEL", "efficientnetb0").lower()
 WEIGHTS = os.environ.get("WEIGHTS", "imagenet")                      # "imagenet" | "none"
 INPUT_SIZE = int(os.environ.get("INPUT_SIZE", "0"))                  # 0 = model default
 SAMPLES_PER_CLASS = int(os.environ.get("SAMPLES_PER_CLASS", "0"))    # 0 = all train imgs
-UNFREEZE = int(os.environ.get("UNFREEZE", "0"))                      # top-N base layers to unfreeze
+UNFREEZE = int(os.environ.get("UNFREEZE", "0"))                      # top-N backbone leaf layers to unfreeze
 EPOCHS = int(os.environ.get("EPOCHS", "15"))
 BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "32"))
 LR = float(os.environ.get("LR", "1e-3"))
@@ -31,201 +43,320 @@ FT_LR = float(os.environ.get("FT_LR", "1e-5"))                       # lower LR 
 DROPOUT = float(os.environ.get("DROPOUT", "0.2"))
 PATIENCE = int(os.environ.get("PATIENCE", "3"))
 SEED = int(os.environ.get("SEED", "42"))
+NUM_WORKERS = int(os.environ.get("NUM_WORKERS", "4"))
 RUN_NAME = os.environ.get("RUN_NAME", f"{MODEL}_{WEIGHTS}_n{SAMPLES_PER_CLASS}_uf{UNFREEZE}")
 OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", f"models/{RUN_NAME}"))
 USE_WANDB = os.environ.get("USE_WANDB", "false").lower() == "true"
 
-random.seed(SEED)
-np.random.seed(SEED)
-tf.random.set_seed(SEED)
+# friendly name -> timm model name. Unknown names pass straight through to timm,
+# so a raw timm id (e.g. "efficientnet_b0.ra_in1k") also works for MODEL.
+TIMM_NAMES = {
+    "efficientnetb0": "efficientnet_b0",
+    "efficientnetb3": "efficientnet_b3",
+    "densenet121":    "densenet121",
+    "convnext_tiny":  "convnext_tiny",
+    "mobilenetv2":    "mobilenetv2_100",
+    "resnet50":       "resnet50",
+}
+
+NORM_TYPES = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d, nn.GroupNorm, nn.LayerNorm)
 
 
-def model_registry():
-    A = tf.keras.applications
+def seed_everything(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+
+def pick_device():
+    if torch.backends.mps.is_available():
+        return torch.device("mps")        # Apple-Silicon GPU
+    if torch.cuda.is_available():
+        return torch.device("cuda")       # Vertex AI / any NVIDIA GPU
+    return torch.device("cpu")
+
+
+# ---------------- data ----------------
+def subsample_indices(dataset, samples_per_class, seed):
+    """Pick up to `samples_per_class` image indices per class (seeded)."""
+    rnd = random.Random(seed)
+    by_class = {}
+    for idx, target in enumerate(dataset.targets):
+        by_class.setdefault(target, []).append(idx)
+    keep = []
+    for target in sorted(by_class):
+        files = by_class[target]
+        if samples_per_class and len(files) > samples_per_class:
+            files = rnd.sample(files, samples_per_class)
+        keep += files
+    return keep
+
+
+def build_transforms(input_size, mean, std):
+    # Eval transform = exact resize + normalize. Serving uses this SAME recipe
+    # (resize to input_size, same mean/std) so train and serve preprocess identically.
+    eval_tf = transforms.Compose([
+        transforms.Resize((input_size, input_size)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=mean, std=std),
+    ])
+    # Train transform adds light augmentation on top (flip / rotate / zoom-ish crop).
+    train_tf = transforms.Compose([
+        transforms.RandomResizedCrop(input_size, scale=(0.8, 1.0)),
+        transforms.RandomHorizontalFlip(),
+        transforms.RandomRotation(10),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=mean, std=std),
+    ])
+    return train_tf, eval_tf
+
+
+def make_loader(root, transform, shuffle, indices=None):
+    ds = ImageFolder(str(root), transform=transform)
+    if indices is not None:
+        ds = Subset(ds, indices)
+    loader = DataLoader(
+        ds, batch_size=BATCH_SIZE, shuffle=shuffle,
+        num_workers=NUM_WORKERS, pin_memory=torch.cuda.is_available(),
+    )
+    return loader
+
+
+# ---------------- model ----------------
+def set_trainability(model, unfreeze_n):
+    """Freeze the backbone, always train the head, and (if unfreeze_n>0) unfreeze the
+    top-N backbone leaf layers for fine-tuning. Norm layers are kept frozen (a common
+    convention: don't disturb pretrained BatchNorm statistics with few trainable layers).
+    """
+    for p in model.parameters():
+        p.requires_grad = False
+
+    head = set(model.get_classifier().modules())
+    for p in model.get_classifier().parameters():
+        p.requires_grad = True
+
+    if unfreeze_n > 0:
+        # leaf modules that own parameters, in (roughly) forward order
+        leaves = [
+            m for m in model.modules()
+            if not list(m.children()) and list(m.parameters(recurse=False))
+        ]
+        candidates = [m for m in leaves if m not in head]
+        count = 0
+        for m in reversed(candidates):        # reversed = top of the network first
+            if count >= unfreeze_n:
+                break
+            if isinstance(m, NORM_TYPES):     # keep norm layers frozen; don't count them
+                continue
+            for p in m.parameters(recurse=False):
+                p.requires_grad = True
+            count += 1
+
+
+def freeze_norm_eval(model):
+    """Put frozen norm layers in eval() during training so their running stats
+    (e.g. BatchNorm mean/var) are not updated — matches the frozen-weights intent."""
+    for m in model.modules():
+        if isinstance(m, NORM_TYPES) and not any(
+            p.requires_grad for p in m.parameters(recurse=False)
+        ):
+            m.eval()
+
+
+# ---------------- train / eval loops ----------------
+def run_epoch(model, loader, criterion, device, optimizer=None):
+    training = optimizer is not None
+    model.train() if training else model.eval()
+    if training:
+        freeze_norm_eval(model)
+
+    total, correct1, correct5, loss_sum = 0, 0, 0, 0.0
+    all_true, all_pred = [], []
+
+    torch.set_grad_enabled(training)
+    for images, labels in loader:
+        images, labels = images.to(device), labels.to(device)
+        if training:
+            optimizer.zero_grad()
+        logits = model(images)
+        loss = criterion(logits, labels)
+        if training:
+            loss.backward()
+            optimizer.step()
+
+        loss_sum += loss.item() * labels.size(0)
+        total += labels.size(0)
+        top5 = logits.topk(min(5, logits.size(1)), dim=1).indices
+        correct1 += (top5[:, 0] == labels).sum().item()
+        correct5 += (top5 == labels.unsqueeze(1)).any(dim=1).sum().item()
+        all_true.append(labels.cpu().numpy())
+        all_pred.append(top5[:, 0].cpu().numpy())
+    torch.set_grad_enabled(True)
+
+    y_true = np.concatenate(all_true) if all_true else np.array([])
+    y_pred = np.concatenate(all_pred) if all_pred else np.array([])
     return {
-        "efficientnetb0": (A.EfficientNetB0, A.efficientnet.preprocess_input, 224),
-        "efficientnetb3": (A.EfficientNetB3, A.efficientnet.preprocess_input, 300),
-        "densenet121":    (A.DenseNet121,    A.densenet.preprocess_input,     224),
-        "convnext_tiny":  (A.ConvNeXtTiny,   A.convnext.preprocess_input,     224),
-        "mobilenetv2":    (A.MobileNetV2,    A.mobilenet_v2.preprocess_input, 224),
-        "resnet50":       (A.ResNet50,       A.resnet.preprocess_input,       224),
+        "loss": loss_sum / max(total, 1),
+        "top1": correct1 / max(total, 1),
+        "top5": correct5 / max(total, 1),
+        "y_true": y_true,
+        "y_pred": y_pred,
     }
 
 
-def list_split(split_dir, samples_per_class=0):
-    classes = sorted(d.name for d in split_dir.iterdir() if d.is_dir())
-    rnd = random.Random(SEED)
-    paths, labels = [], []
-    for idx, cls in enumerate(classes):
-        files = sorted(str(f) for f in (split_dir / cls).glob("*.jpg"))
-        if samples_per_class and len(files) > samples_per_class:
-            files = rnd.sample(files, samples_per_class)
-        paths += files
-        labels += [idx] * len(files)
-    return classes, paths, labels
-
-
-def make_dataset(paths, labels, size, preprocess, training):
-    AUTOTUNE = tf.data.AUTOTUNE
-    ds = tf.data.Dataset.from_tensor_slices((paths, labels))
-    if training:
-        ds = ds.shuffle(len(paths), seed=SEED, reshuffle_each_iteration=True)
-
-    def load(path, label):
-        img = tf.io.decode_jpeg(tf.io.read_file(path), channels=3)
-        img = tf.image.resize(img, (size, size))
-        return tf.cast(img, tf.float32), label  # raw [0,255]
-
-    ds = ds.map(load, num_parallel_calls=AUTOTUNE).batch(BATCH_SIZE)
-    if training:  # augment on raw pixels (fill=black), then preprocess
-        aug = tf.keras.Sequential([
-            tf.keras.layers.RandomFlip("horizontal"),
-            tf.keras.layers.RandomRotation(0.1),
-            tf.keras.layers.RandomZoom(0.1),
-        ])
-        ds = ds.map(lambda x, y: (aug(x, training=True), y), num_parallel_calls=AUTOTUNE)
-    ds = ds.map(lambda x, y: (preprocess(x), y), num_parallel_calls=AUTOTUNE)
-    return ds.prefetch(AUTOTUNE)
-
-
-def build_model(num_classes, constructor, size):
-    # Backbone + new head only (standard serializable layers — no Lambda), so the
-    # api-service can reload it. Serving must resize to `size` + apply the model's
-    # preprocess_input (recorded in metrics.json) before predict.
-    base = constructor(include_top=False, weights=(None if WEIGHTS == "none" else WEIGHTS),
-                       input_shape=(size, size, 3))
-    base.trainable = False
-    if UNFREEZE > 0:
-        for layer in base.layers[-UNFREEZE:]:
-            if not isinstance(layer, tf.keras.layers.BatchNormalization):
-                layer.trainable = True
-    x = tf.keras.layers.GlobalAveragePooling2D()(base.output)
-    x = tf.keras.layers.Dropout(DROPOUT)(x)
-    outputs = tf.keras.layers.Dense(num_classes, activation="softmax")(x)
-    return tf.keras.Model(base.input, outputs, name=RUN_NAME)
-
-
-class ValMacroF1(tf.keras.callbacks.Callback):
-    """Per-epoch macro-F1 on the validation set (one predict/epoch).
-
-    Keras history already tracks train/val loss + accuracy; this adds the
-    per-epoch val macro-F1 needed for the learning-curve figure. Values are
-    kept in `self.scores` and also injected into `logs` so the History
-    callback records them under "val_macro_f1".
-    """
-
-    def __init__(self, val_ds):
-        super().__init__()
-        self.val_ds = val_ds
-        # val_ds is not shuffled, so the label order is stable — grab it once.
-        self.y_true = np.concatenate([y.numpy() for _, y in val_ds], axis=0)
-        self.scores = []
-
-    def on_epoch_end(self, epoch, logs=None):
-        logs = logs if logs is not None else {}
-        try:
-            from sklearn.metrics import f1_score
-        except ImportError:
-            return
-        y_pred = np.argmax(self.model.predict(self.val_ds, verbose=0), axis=1)
-        f1 = float(f1_score(self.y_true, y_pred, average="macro", zero_division=0))
-        self.scores.append(f1)
-        logs["val_macro_f1"] = f1
+def macro_f1(y_true, y_pred):
+    try:
+        from sklearn.metrics import f1_score
+        return float(f1_score(y_true, y_pred, average="macro", zero_division=0))
+    except ImportError:
+        return None
 
 
 def main():
-    reg = model_registry()
-    if MODEL not in reg:
-        raise SystemExit(f"Unknown MODEL '{MODEL}'. Choices: {', '.join(reg)}")
-    constructor, preprocess, default_size = reg[MODEL]
-    size = INPUT_SIZE or default_size
+    seed_everything(SEED)
+    device = pick_device()
 
-    classes, tr_paths, tr_labels = list_split(PROCESSED_DIR / "train", SAMPLES_PER_CLASS)
-    _, va_paths, va_labels = list_split(PROCESSED_DIR / "val")
-    _, te_paths, te_labels = list_split(PROCESSED_DIR / "test")
+    # ---- build model (timm handles the head for num_classes) ----
+    timm_name = TIMM_NAMES.get(MODEL, MODEL)
+    pretrained = WEIGHTS != "none"
+
+    # peek at class count from the train folder so timm builds the right head
+    classes = sorted(d.name for d in (PROCESSED_DIR / "train").iterdir() if d.is_dir())
     num_classes = len(classes)
-    print(f"[{RUN_NAME}] {num_classes} classes | train={len(tr_paths)} val={len(va_paths)} test={len(te_paths)} | size={size}")
 
-    train_ds = make_dataset(tr_paths, tr_labels, size, preprocess, training=True)
-    val_ds = make_dataset(va_paths, va_labels, size, preprocess, training=False)
-    test_ds = make_dataset(te_paths, te_labels, size, preprocess, training=False)
+    model = timm.create_model(
+        timm_name, pretrained=pretrained, num_classes=num_classes, drop_rate=DROPOUT,
+    )
+    data_cfg = timm.data.resolve_model_data_config(model)
+    mean = list(data_cfg["mean"])
+    std = list(data_cfg["std"])
+    size = INPUT_SIZE or int(data_cfg["input_size"][-1])
 
+    set_trainability(model, UNFREEZE)
+    model.to(device)
+
+    # ---- data ----
+    train_tf, eval_tf = build_transforms(size, mean, std)
+    keep = subsample_indices(ImageFolder(str(PROCESSED_DIR / "train")), SAMPLES_PER_CLASS, SEED) \
+        if SAMPLES_PER_CLASS else None
+    train_loader = make_loader(PROCESSED_DIR / "train", train_tf, shuffle=True, indices=keep)
+    val_loader = make_loader(PROCESSED_DIR / "val", eval_tf, shuffle=False)
+    test_loader = make_loader(PROCESSED_DIR / "test", eval_tf, shuffle=False)
+
+    n_train = len(keep) if keep is not None else len(train_loader.dataset)
+    print(f"[{RUN_NAME}] {num_classes} classes | train={n_train} "
+          f"val={len(val_loader.dataset)} test={len(test_loader.dataset)} | "
+          f"model={timm_name} size={size} device={device.type}")
+
+    # ---- optimizer: lower LR when fine-tuning so pretrained weights aren't wrecked ----
+    lr = FT_LR if UNFREEZE > 0 else LR
+    trainable = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.Adam(trainable, lr=lr)
+    criterion = nn.CrossEntropyLoss()
+
+    # ---- W&B (optional) ----
     wandb = None
     if USE_WANDB:
         try:
             import wandb as _wandb
             wandb = _wandb
             wandb.init(project=os.environ.get("WANDB_PROJECT", "palmpal"), name=RUN_NAME, config={
-                "model": MODEL, "weights": WEIGHTS, "samples_per_class": SAMPLES_PER_CLASS,
-                "unfreeze": UNFREEZE, "epochs": EPOCHS, "batch_size": BATCH_SIZE,
-                "lr": LR, "ft_lr": FT_LR, "input_size": size, "num_classes": num_classes,
+                "model": MODEL, "timm_name": timm_name, "weights": WEIGHTS,
+                "samples_per_class": SAMPLES_PER_CLASS, "unfreeze": UNFREEZE,
+                "epochs": EPOCHS, "batch_size": BATCH_SIZE, "lr": lr,
+                "input_size": size, "num_classes": num_classes, "framework": "pytorch",
             })
         except ImportError:
             print("USE_WANDB set but wandb not installed; continuing without it.")
 
-    model = build_model(num_classes, constructor, size)
-    model.compile(
-        optimizer=tf.keras.optimizers.Adam(FT_LR if UNFREEZE > 0 else LR),
-        loss="sparse_categorical_crossentropy",
-        metrics=["accuracy", tf.keras.metrics.SparseTopKCategoricalAccuracy(k=5, name="top5")],
-    )
+    # ---- training loop with early stopping (restore best weights) ----
+    history = {"loss": [], "accuracy": [], "val_loss": [], "val_accuracy": [], "val_macro_f1": []}
+    best_val, best_state, bad_epochs = float("inf"), None, 0
 
-    val_macro_f1_cb = ValMacroF1(val_ds)
-    callbacks = [
-        val_macro_f1_cb,
-        tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=PATIENCE, restore_best_weights=True),
-    ]
-    if wandb:
-        try:
-            from wandb.integration.keras import WandbMetricsLogger
-            callbacks.append(WandbMetricsLogger())
-        except Exception:
-            pass
+    for epoch in range(1, EPOCHS + 1):
+        tr = run_epoch(model, train_loader, criterion, device, optimizer)
+        va = run_epoch(model, val_loader, criterion, device)
+        va_f1 = macro_f1(va["y_true"], va["y_pred"])
 
-    history = model.fit(train_ds, validation_data=val_ds, epochs=EPOCHS, callbacks=callbacks)
+        history["loss"].append(tr["loss"])
+        history["accuracy"].append(tr["top1"])
+        history["val_loss"].append(va["loss"])
+        history["val_accuracy"].append(va["top1"])
+        history["val_macro_f1"].append(va_f1)
 
-    # ---- evaluate on the held-out test set ----
-    test_eval = model.evaluate(test_ds, return_dict=True)
-    y_true = np.concatenate([y.numpy() for _, y in test_ds], axis=0)
-    y_pred = np.argmax(model.predict(test_ds), axis=1)
+        print(f"  epoch {epoch:2d}/{EPOCHS} | "
+              f"train loss {tr['loss']:.3f} acc {tr['top1']:.3f} | "
+              f"val loss {va['loss']:.3f} acc {va['top1']:.3f} f1 {va_f1:.3f}")
+        if wandb:
+            wandb.log({
+                "epoch": epoch, "train_loss": tr["loss"], "train_top1": tr["top1"],
+                "val_loss": va["loss"], "val_top1": va["top1"],
+                "val_top5": va["top5"], "val_macro_f1": va_f1,
+            })
+
+        if va["loss"] < best_val - 1e-4:
+            best_val, bad_epochs = va["loss"], 0
+            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        else:
+            bad_epochs += 1
+            if bad_epochs >= PATIENCE:
+                print(f"  early stopping at epoch {epoch} (no val improvement for {PATIENCE})")
+                break
+
+    if best_state is not None:
+        model.load_state_dict(best_state)
+
+    # ---- evaluate best model on the held-out test set ----
+    te = run_epoch(model, test_loader, criterion, device)
+    test_f1 = macro_f1(te["y_true"], te["y_pred"])
     try:
-        from sklearn.metrics import classification_report, f1_score
-        per_class = classification_report(y_true, y_pred, target_names=classes, output_dict=True, zero_division=0)
-        macro_f1 = float(f1_score(y_true, y_pred, average="macro", zero_division=0))
+        from sklearn.metrics import classification_report
+        per_class = classification_report(
+            te["y_true"], te["y_pred"], target_names=classes, output_dict=True, zero_division=0,
+        )
     except ImportError:
-        per_class, macro_f1 = {}, None
+        per_class = {}
 
     metrics = {
         "run_name": RUN_NAME,
         "config": {
-            "model": MODEL, "weights": WEIGHTS, "samples_per_class": SAMPLES_PER_CLASS,
-            "unfreeze": UNFREEZE, "epochs": EPOCHS, "batch_size": BATCH_SIZE,
-            "lr": LR, "ft_lr": FT_LR, "input_size": size, "seed": SEED,
+            "model": MODEL, "timm_name": timm_name, "weights": WEIGHTS,
+            "samples_per_class": SAMPLES_PER_CLASS, "unfreeze": UNFREEZE,
+            "epochs": EPOCHS, "batch_size": BATCH_SIZE, "lr": lr, "ft_lr": FT_LR,
+            "input_size": size, "seed": SEED, "framework": "pytorch",
+            "mean": mean, "std": std,
         },
         "num_classes": num_classes,
-        "test_top1": float(test_eval.get("accuracy", 0.0)),
-        "test_top5": float(test_eval.get("top5", 0.0)),
-        "test_loss": float(test_eval.get("loss", 0.0)),
-        "test_macro_f1": macro_f1,
+        "test_top1": te["top1"],
+        "test_top5": te["top5"],
+        "test_loss": te["loss"],
+        "test_macro_f1": test_f1,
         "per_class": per_class,
         "classes": classes,
     }
 
+    # ---- save artifact: self-contained checkpoint for the serving adapter ----
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    model.save(OUTPUT_DIR / "model.keras")
+    torch.save({
+        "state_dict": model.state_dict(),
+        "timm_name": timm_name,
+        "model": MODEL,
+        "classes": classes,
+        "num_classes": num_classes,
+        "input_size": size,
+        "mean": mean,
+        "std": std,
+    }, OUTPUT_DIR / "model.pt")
     with open(OUTPUT_DIR / "metrics.json", "w") as f:
         json.dump(metrics, f, indent=2)
-
-    # ---- per-epoch learning-curve history (train/val loss + accuracy + val macro-F1) ----
-    hist = {k: [float(v) for v in vals] for k, vals in history.history.items()}
-    hist.setdefault("val_macro_f1", [float(v) for v in val_macro_f1_cb.scores])
     with open(OUTPUT_DIR / "history.json", "w") as f:
-        json.dump(hist, f)
+        json.dump(history, f)
 
-    print(f"\n[{RUN_NAME}] test top-1={metrics['test_top1']:.3f} top-5={metrics['test_top5']:.3f} macro-F1={macro_f1}")
+    print(f"\n[{RUN_NAME}] test top-1={te['top1']:.3f} top-5={te['top5']:.3f} macro-F1={test_f1}")
     print(f"Saved model + metrics to {OUTPUT_DIR}")
     if wandb:
-        wandb.log({"test_top1": metrics["test_top1"], "test_top5": metrics["test_top5"], "test_macro_f1": macro_f1})
+        wandb.log({"test_top1": te["top1"], "test_top5": te["top5"], "test_macro_f1": test_f1})
         wandb.finish()
 
 
