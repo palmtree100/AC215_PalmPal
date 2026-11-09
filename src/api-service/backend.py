@@ -1,8 +1,13 @@
 
 """PalmPal FastAPI backend with Vision inference."""
 import os
+import logging
+import time
+import uuid
 
-from fastapi import FastAPI, UploadFile, File, HTTPException
+
+
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request
 from pydantic import BaseModel
 import requests
 
@@ -12,6 +17,44 @@ from vision_adapter import predict_palm
 RAG_API_URL = os.getenv("RAG_API_URL", "http://rag-api:8001/api/chat")
 
 app = FastAPI(title="PalmPal API")
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s"
+)
+
+logger = logging.getLogger("palmpal.api")
+
+
+@app.middleware("http")
+async def monitor_requests(request: Request, call_next):
+    request_id = str(uuid.uuid4())
+    start_time = time.perf_counter()
+
+    try:
+        response = await call_next(request)
+        duration_ms = (time.perf_counter() - start_time) * 1000
+
+        logger.info(
+            "request_id=%s method=%s path=%s status=%d duration_ms=%.2f",
+            request_id,
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration_ms,
+        )
+
+        response.headers["X-Request-ID"] = request_id
+        return response
+
+    except Exception:
+        logger.exception(
+            "Unhandled API error request_id=%s path=%s",
+            request_id,
+            request.url.path,
+        )
+        raise
+
 
 
 class ChatRequest(BaseModel):
@@ -65,7 +108,7 @@ def chat(request: ChatRequest):
             timeout=60,
         )
     except requests.RequestException as exc:
-        print(f"RAG API connection error: {exc}")
+        logger.error("RAG API connection error: %s", type(exc).__name__)
         raise HTTPException(
             status_code=503,
             detail="RAG service is currently unavailable."
