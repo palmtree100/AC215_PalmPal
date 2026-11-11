@@ -16,9 +16,13 @@ from pathlib import Path
 COLUMNS = [
     ("run_name", "Run"),
     ("model", "Model"),
-    ("weights", "Pretrain"),
+    ("data_version", "Data"),
     ("unfreeze", "Unfreeze"),
     ("samples_per_class", "Imgs/class"),
+    ("n_train", "Train imgs"),
+    ("epochs_run", "Epochs"),
+    ("best_epoch", "Best ep."),
+    ("still_improving", "Cut off?"),
     ("test_top1", "Top-1"),
     ("test_top5", "Top-5"),
     ("test_macro_f1", "Macro-F1"),
@@ -27,16 +31,30 @@ COLUMNS = [
 
 def load_runs(models_dir):
     rows = []
-    for metrics_path in sorted(models_dir.glob("*/metrics.json")):
+    for metrics_path in sorted(models_dir.rglob("metrics.json")):   # models/<run>/ or models/<ver>/<run>/
         with metrics_path.open() as f:
             m = json.load(f)
         cfg = m.get("config", {})
+        epochs_run = best_epoch = None
+        hist_path = metrics_path.parent / "history.json"
+        if hist_path.exists():
+            val_loss = json.loads(hist_path.read_text()).get("val_loss", [])
+            if val_loss:
+                epochs_run = len(val_loss)
+                best_epoch = min(range(len(val_loss)), key=val_loss.__getitem__) + 1
+        # "Cut off": best epoch was the LAST epoch AND training hit the epoch limit,
+        # i.e. it was still improving when stopped (early stopping never triggered).
+        cut_off = (best_epoch is not None and best_epoch == epochs_run == cfg.get("epochs"))
         rows.append({
             "run_name": m.get("run_name", metrics_path.parent.name),
             "model": cfg.get("model", "?"),
-            "weights": cfg.get("weights", "?"),
+            "data_version": cfg.get("data_version", "v1"),
             "unfreeze": cfg.get("unfreeze", "?"),
             "samples_per_class": cfg.get("samples_per_class", "?") or "all",
+            "n_train": cfg.get("n_train", "?"),
+            "epochs_run": epochs_run,
+            "best_epoch": best_epoch,
+            "still_improving": "YES" if cut_off else "",
             "test_top1": m.get("test_top1"),
             "test_top5": m.get("test_top5"),
             "test_macro_f1": m.get("test_macro_f1"),
