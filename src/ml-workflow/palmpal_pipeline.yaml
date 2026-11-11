@@ -1,0 +1,412 @@
+# PIPELINE DEFINITION
+# Name: palmpal-vision-pipeline
+# Description: PalmPal palm classifier: preprocess -> train (T4) -> evaluate -> report
+# Inputs:
+#    data_version: str [Default: 'v2']
+#    epochs: int [Default: 5.0]
+#    frozen_splits_uri: str [Default: 'gs://palmpal-image-classifier/data/v1/processed/splits.csv']
+#    manifest_uri: str [Default: 'gs://palmpal-image-classifier/data/manifest.csv']
+#    min_macro_f1: float [Default: 0.2]
+#    model_name: str [Default: 'efficientnet_b0.ra_in1k']
+#    raw_uri: str [Default: 'gs://palmpal-image-classifier/data/raw']
+#    run_name: str [Default: 'vertex_pipeline_efficientnet_b0_n100_v2']
+#    samples_per_class: int [Default: 100.0]
+#    seed: int [Default: 42.0]
+#    species_uri: str [Default: 'gs://palmpal-image-classifier/data/species.csv']
+#    test_per_class: int [Default: 100.0]
+#    unfreeze: int [Default: 0.0]
+#    val_per_class: int [Default: 100.0]
+#    wandb_group: str [Default: 'v2-dataset']
+#    wandb_key: str [Default: '']
+#    wandb_tags: str [Default: 'v2+pipeline']
+components:
+  comp-evaluate:
+    executorLabel: exec-evaluate
+    inputDefinitions:
+      artifacts:
+        dataset:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        min_macro_f1:
+          parameterType: NUMBER_DOUBLE
+    outputDefinitions:
+      artifacts:
+        evaluation:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+  comp-preprocess:
+    executorLabel: exec-preprocess
+    inputDefinitions:
+      parameters:
+        frozen_splits_uri:
+          parameterType: STRING
+        manifest_uri:
+          parameterType: STRING
+        raw_uri:
+          parameterType: STRING
+        species_uri:
+          parameterType: STRING
+        test_per_class:
+          parameterType: NUMBER_INTEGER
+        val_per_class:
+          parameterType: NUMBER_INTEGER
+    outputDefinitions:
+      artifacts:
+        dataset:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-report-metrics:
+    executorLabel: exec-report-metrics
+    inputDefinitions:
+      artifacts:
+        evaluation:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        metrics:
+          artifactType:
+            schemaTitle: system.Metrics
+            schemaVersion: 0.0.1
+  comp-train:
+    executorLabel: exec-train
+    inputDefinitions:
+      artifacts:
+        dataset:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        data_version:
+          parameterType: STRING
+        epochs:
+          parameterType: NUMBER_INTEGER
+        model_name:
+          parameterType: STRING
+        run_name:
+          parameterType: STRING
+        samples_per_class:
+          parameterType: NUMBER_INTEGER
+        seed:
+          parameterType: NUMBER_INTEGER
+        unfreeze:
+          parameterType: NUMBER_INTEGER
+        wandb_group:
+          parameterType: STRING
+        wandb_key:
+          parameterType: STRING
+        wandb_tags:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+deploymentSpec:
+  executors:
+    exec-evaluate:
+      container:
+        args:
+        - pipeline_evaluate.py
+        - --dataset-uri
+        - '{{$.inputs.artifacts[''dataset''].uri}}'
+        - --model-uri
+        - '{{$.inputs.artifacts[''model''].uri}}'
+        - --evaluation-uri
+        - '{{$.outputs.artifacts[''evaluation''].uri}}'
+        - --min-macro-f1
+        - '{{$.inputs.parameters[''min_macro_f1'']}}'
+        command:
+        - /app/docker-entrypoint.gpu.sh
+        image: us-central1-docker.pkg.dev/palmpal/palmpal-classifier-pipeline/model-training-gpu:ms3-v1
+        resources:
+          cpuLimit: 8.0
+          memoryLimit: 30.0
+          resourceCpuLimit: '8'
+          resourceMemoryLimit: 30G
+    exec-preprocess:
+      container:
+        args:
+        - pipeline_preprocess.py
+        - --raw-uri
+        - '{{$.inputs.parameters[''raw_uri'']}}'
+        - --manifest-uri
+        - '{{$.inputs.parameters[''manifest_uri'']}}'
+        - --species-uri
+        - '{{$.inputs.parameters[''species_uri'']}}'
+        - --frozen-splits-uri
+        - '{{$.inputs.parameters[''frozen_splits_uri'']}}'
+        - --val-per-class
+        - '{{$.inputs.parameters[''val_per_class'']}}'
+        - --test-per-class
+        - '{{$.inputs.parameters[''test_per_class'']}}'
+        - --output-uri
+        - '{{$.outputs.artifacts[''dataset''].uri}}'
+        command:
+        - /app/docker-entrypoint.sh
+        image: us-central1-docker.pkg.dev/palmpal/palmpal-classifier-pipeline/data-processor:ms3-v1
+        resources:
+          cpuLimit: 8.0
+          memoryLimit: 32.0
+          resourceCpuLimit: '8'
+          resourceMemoryLimit: 32G
+    exec-report-metrics:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - report_metrics
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'google-cloud-storage>=2.14,<4'\
+          \  &&  python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.0'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef report_metrics(evaluation: dsl.Input[dsl.Artifact], metrics:\
+          \ dsl.Output[dsl.Metrics]):\n    \"\"\"Copy the evaluation scores into a\
+          \ Metrics artifact so Vertex shows them in the run view.\"\"\"\n    import\
+          \ json\n    from google.cloud import storage\n    bucket, _, prefix = evaluation.uri[len(\"\
+          gs://\"):].partition(\"/\")\n    blob = storage.Client().bucket(bucket).blob(prefix.rstrip(\"\
+          /\") + \"/eval_metrics.json\")\n    scores = json.loads(blob.download_as_text())\n\
+          \    for key in (\"top1\", \"top5\", \"macro_f1\", \"n_images\"):\n    \
+          \    metrics.log_metric(f\"test_{key}\", scores[key])\n\n"
+        image: python:3.12-slim
+    exec-train:
+      container:
+        args:
+        - pipeline_train.py
+        - --dataset-uri
+        - '{{$.inputs.artifacts[''dataset''].uri}}'
+        - --model-uri
+        - '{{$.outputs.artifacts[''model''].uri}}'
+        - --model
+        - '{{$.inputs.parameters[''model_name'']}}'
+        - --epochs
+        - '{{$.inputs.parameters[''epochs'']}}'
+        - --unfreeze
+        - '{{$.inputs.parameters[''unfreeze'']}}'
+        - --samples-per-class
+        - '{{$.inputs.parameters[''samples_per_class'']}}'
+        - --seed
+        - '{{$.inputs.parameters[''seed'']}}'
+        - --run-name
+        - '{{$.inputs.parameters[''run_name'']}}'
+        - --data-version
+        - '{{$.inputs.parameters[''data_version'']}}'
+        - --wandb-key
+        - '{{$.inputs.parameters[''wandb_key'']}}'
+        - --wandb-group
+        - '{{$.inputs.parameters[''wandb_group'']}}'
+        - --wandb-tags
+        - '{{$.inputs.parameters[''wandb_tags'']}}'
+        command:
+        - /app/docker-entrypoint.gpu.sh
+        image: us-central1-docker.pkg.dev/palmpal/palmpal-classifier-pipeline/model-training-gpu:ms3-v1
+        resources:
+          accelerator:
+            count: '1'
+            resourceCount: '1'
+            resourceType: NVIDIA_TESLA_T4
+            type: NVIDIA_TESLA_T4
+          cpuLimit: 8.0
+          memoryLimit: 30.0
+          resourceCpuLimit: '8'
+          resourceMemoryLimit: 30G
+pipelineInfo:
+  description: 'PalmPal palm classifier: preprocess -> train (T4) -> evaluate -> report'
+  name: palmpal-vision-pipeline
+root:
+  dag:
+    tasks:
+      evaluate:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-evaluate
+        dependentTasks:
+        - preprocess
+        - train
+        inputs:
+          artifacts:
+            dataset:
+              taskOutputArtifact:
+                outputArtifactKey: dataset
+                producerTask: preprocess
+            model:
+              taskOutputArtifact:
+                outputArtifactKey: model
+                producerTask: train
+          parameters:
+            min_macro_f1:
+              componentInputParameter: min_macro_f1
+        taskInfo:
+          name: evaluate
+      preprocess:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-preprocess
+        inputs:
+          parameters:
+            frozen_splits_uri:
+              componentInputParameter: frozen_splits_uri
+            manifest_uri:
+              componentInputParameter: manifest_uri
+            raw_uri:
+              componentInputParameter: raw_uri
+            species_uri:
+              componentInputParameter: species_uri
+            test_per_class:
+              componentInputParameter: test_per_class
+            val_per_class:
+              componentInputParameter: val_per_class
+        taskInfo:
+          name: preprocess
+      report-metrics:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-report-metrics
+        dependentTasks:
+        - evaluate
+        inputs:
+          artifacts:
+            evaluation:
+              taskOutputArtifact:
+                outputArtifactKey: evaluation
+                producerTask: evaluate
+        taskInfo:
+          name: report-metrics
+      train:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-train
+        dependentTasks:
+        - preprocess
+        inputs:
+          artifacts:
+            dataset:
+              taskOutputArtifact:
+                outputArtifactKey: dataset
+                producerTask: preprocess
+          parameters:
+            data_version:
+              componentInputParameter: data_version
+            epochs:
+              componentInputParameter: epochs
+            model_name:
+              componentInputParameter: model_name
+            run_name:
+              componentInputParameter: run_name
+            samples_per_class:
+              componentInputParameter: samples_per_class
+            seed:
+              componentInputParameter: seed
+            unfreeze:
+              componentInputParameter: unfreeze
+            wandb_group:
+              componentInputParameter: wandb_group
+            wandb_key:
+              componentInputParameter: wandb_key
+            wandb_tags:
+              componentInputParameter: wandb_tags
+        taskInfo:
+          name: train
+  inputDefinitions:
+    parameters:
+      data_version:
+        defaultValue: v2
+        isOptional: true
+        parameterType: STRING
+      epochs:
+        defaultValue: 5.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      frozen_splits_uri:
+        defaultValue: gs://palmpal-image-classifier/data/v1/processed/splits.csv
+        isOptional: true
+        parameterType: STRING
+      manifest_uri:
+        defaultValue: gs://palmpal-image-classifier/data/manifest.csv
+        isOptional: true
+        parameterType: STRING
+      min_macro_f1:
+        defaultValue: 0.2
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      model_name:
+        defaultValue: efficientnet_b0.ra_in1k
+        isOptional: true
+        parameterType: STRING
+      raw_uri:
+        defaultValue: gs://palmpal-image-classifier/data/raw
+        isOptional: true
+        parameterType: STRING
+      run_name:
+        defaultValue: vertex_pipeline_efficientnet_b0_n100_v2
+        isOptional: true
+        parameterType: STRING
+      samples_per_class:
+        defaultValue: 100.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      seed:
+        defaultValue: 42.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      species_uri:
+        defaultValue: gs://palmpal-image-classifier/data/species.csv
+        isOptional: true
+        parameterType: STRING
+      test_per_class:
+        defaultValue: 100.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      unfreeze:
+        defaultValue: 0.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      val_per_class:
+        defaultValue: 100.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      wandb_group:
+        defaultValue: v2-dataset
+        isOptional: true
+        parameterType: STRING
+      wandb_key:
+        defaultValue: ''
+        isOptional: true
+        parameterType: STRING
+      wandb_tags:
+        defaultValue: v2+pipeline
+        isOptional: true
+        parameterType: STRING
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.18.0
