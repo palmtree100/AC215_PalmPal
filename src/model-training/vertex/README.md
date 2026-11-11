@@ -7,21 +7,29 @@ course `dlops-io/model-training` pattern: tar the Python package → upload to G
 "One successful run is sufficient" for MS3, so this is a **small CPU run** — no GPU quota needed.
 
 ## One-time setup
-1. Enable the **Vertex AI API** in your GCP project.
-2. Give the service account **Storage Admin** + **Vertex AI Administrator**.
-3. Create a bucket and export it:
+1. Install the Google Cloud SDK (provides `gcloud` + `gsutil`) and sign in as the project
+   service account (GCP project `palmpal`):
+   ```bash
+   brew install --cask gcloud-cli
+   gcloud auth activate-service-account --key-file=secrets/palmpal-40a94a40505a.json
+   gcloud config set project palmpal
+   ```
+2. Enable the **Vertex AI API** in the `palmpal` project (Cloud Console → APIs & Services).
+3. Give the service account (`llm-service-account@palmpal.iam.gserviceaccount.com`)
+   **Storage Admin** + **Vertex AI Administrator** (Cloud Console → IAM).
+4. Create a bucket and export your keys (in your own terminal):
    ```bash
    gcloud storage buckets create gs://palmpal-trainer --location=us-central1
    export GCS_BUCKET_URI=gs://palmpal-trainer
    export WANDB_KEY=<your W&B API key>
    ```
-4. ⚠️ Confirm the PyTorch container tag in `cli.sh` (one command, noted in that file).
+5. ⚠️ Confirm the PyTorch container tag in `cli.sh` (one command, noted in that file).
 
-## Run it (Tuesday — four commands)
+## Run it (three commands)
 ```bash
-GCS_BUCKET_URI=gs://palmpal-trainer ./src/model-training/vertex/upload_data.sh        # data -> GCS
-GCS_BUCKET_URI=gs://palmpal-trainer ./src/model-training/vertex/package-trainer.sh    # code -> GCS
-GCS_BUCKET_URI=gs://palmpal-trainer WANDB_KEY=$WANDB_KEY ./src/model-training/vertex/cli.sh   # submit job
+./src/model-training/vertex/upload_data.sh        # data -> GCS
+./src/model-training/vertex/package-trainer.sh    # code -> GCS
+./src/model-training/vertex/cli.sh                # submit the job (uses GCS_BUCKET_URI + WANDB_KEY)
 # then: screenshot the job in the Vertex AI console + the W&B run
 ```
 
