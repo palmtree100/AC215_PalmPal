@@ -1,14 +1,21 @@
 #!/bin/bash
-# Upload the processed dataset to GCS so the Vertex AI training job can read it.
-# Run from anywhere, after creating a bucket:
-#   GCS_BUCKET_URI=gs://palmpal-trainer ./src/model-training/vertex/upload_data.sh
+# Upload a processed dataset version to GCS so Vertex AI training jobs can read it.
+# Layout: <bucket>/data/<version>/processed/{train,val,test}/<class>/*.jpg
+#   ./src/model-training/vertex/upload_data.sh            # v1 (data/processed)
+#   DATA_VERSION=v2 ./src/model-training/vertex/upload_data.sh   # v2 (data/processed_v2)
+# rsync only uploads files that are new or changed, so re-running is cheap.
 set -e
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
-: "${GCS_BUCKET_URI:?set GCS_BUCKET_URI, e.g. gs://palmpal-trainer}"
+GCS_BUCKET_URI="${GCS_BUCKET_URI:-gs://palmpal-image-classifier}"
+DATA_VERSION="${DATA_VERSION:-v1}"
 
-echo "Uploading ${ROOT}/data/processed -> ${GCS_BUCKET_URI}/processed ..."
-gsutil -m cp -r "${ROOT}/data/processed" "${GCS_BUCKET_URI}/processed_tmp" 2>/dev/null || true
-# gsutil copies the dir itself; normalize so the layout is <bucket>/processed/{train,val,test}
-gsutil -m cp -r "${ROOT}/data/processed/"* "${GCS_BUCKET_URI}/processed/"
-echo "Done. Data is at ${GCS_BUCKET_URI}/processed/{train,val,test}/<class>/*.jpg"
+case "$DATA_VERSION" in
+  v1) LOCAL="${ROOT}/data/processed" ;;
+  *)  LOCAL="${ROOT}/data/processed_${DATA_VERSION}" ;;
+esac
+DEST="${GCS_BUCKET_URI}/data/${DATA_VERSION}/processed"
+
+echo "Uploading ${LOCAL} -> ${DEST} ..."
+gcloud storage rsync --recursive "${LOCAL}" "${DEST}"
+echo "Done. Data is at ${DEST}/{train,val,test}/<class>/*.jpg"
