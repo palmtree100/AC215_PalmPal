@@ -1,62 +1,83 @@
 # model-training
 
-Transfer-learning baseline **and** the MS3 benchmark harness for PalmPal (**PyTorch + timm**).
+PyTorch + [timm](https://github.com/huggingface/pytorch-image-models) training, evaluation and the MS3
+benchmark for PalmPal's palm-species classifier.
 
-Reads the splits from `data/processed/{train,val,test}/<class>/` (from `data-processor`), trains a
-pretrained backbone (via [`timm`](https://github.com/huggingface/pytorch-image-models)) with a new
-classification head, evaluates on the held-out test set, and writes the model (`model.pt`) +
-`metrics.json` (top-1, top-5, macro-F1, per-class report) + `history.json` (per-epoch curves) to
-`OUTPUT_DIR`.
+`train.py` reads the splits from `<PROCESSED_DIR>/{train,val,test}/<species>/` (from `data-processor`),
+fine-tunes a pretrained backbone with a new 32-class head, scores the held-out test set, and writes
+`model.pt` (weights + timm name + species list + input size + mean/std — everything needed to rebuild the
+model), `metrics.json` (top-1, top-5, macro-F1, per-class report, full config) and `history.json`
+(per-epoch curves) to `OUTPUT_DIR`.
 
-## Fast path: local GPU (Apple Silicon)
-PyTorch uses the Mac's GPU (**MPS**) automatically — no extra plugin needed. Set up the env once, then
-run `train.py` from the repo root:
+## Files
+| File | Does |
+|---|---|
+| `train.py` | train + test one configuration (all settings are environment variables, below) |
+| `evaluate.py` | score a saved `model.pt` on a split, rebuilding the model from the checkpoint alone; optional quality gate (`--min-macro-f1`) |
+| `benchmark.sh` | the benchmark on this machine (sections `arch`, `finetune`, `datascale`, `repro`) |
+| `vertex/` | the same benchmark as **Vertex AI custom jobs** on T4 GPUs — see [`vertex/README.md`](vertex/README.md) |
+| `summarize_benchmark.py` | Markdown/CSV table of all runs under a folder; flags runs still improving at the epoch limit |
+| `plot_benchmark.py` | the four MS3 figures → `docs/ms3/figures/` (needs the `plots` extra) |
+| `pipeline_train.py`, `pipeline_evaluate.py`, `gcs_utils.py`, `Dockerfile.gpu` | the Vertex AI **pipeline** steps and their GPU image — see [`../ml-workflow/`](../ml-workflow/README.md) |
+| `Dockerfile` | CPU image for docker compose / `run-pipeline.sh` |
+
+## Local training (Apple Silicon GPU)
+PyTorch uses the Mac's GPU (**MPS**) automatically. From the repo root:
 ```bash
-cd src/model-training && uv sync            # build the PyTorch env (.venv)
-cd src/model-training && uv sync --extra wandb   # ...or include W&B
-# then from the repo ROOT:
-PROCESSED_DIR=data/processed MODEL=efficientnetb0 EPOCHS=15 \
+uv sync --project src/model-training --extra wandb      # once: PyTorch env (+ W&B)
+PROCESSED_DIR=data/processed_v2 MODEL=efficientnet_b0.ra_in1k SAMPLES_PER_CLASS=400 EPOCHS=25 \
   uv run --project src/model-training python src/model-training/train.py
 ```
 The device (MPS / CUDA / CPU) is auto-selected and printed at startup.
 
-## Benchmark sweep
-```bash
-wandb login                                  # once, paste your W&B API key
-./src/model-training/benchmark.sh            # all sections (arch / finetune / datascale)
-./src/model-training/benchmark.sh arch       # just the architecture comparison
-BEST_MODEL=densenet121 ./src/model-training/benchmark.sh finetune
-```
-Each run logs to the W&B project `palmpal` (override with `WANDB_PROJECT`).
+## The MS3 benchmark (dataset v2)
+Three experiments, each changing **one** thing, all scored on the same 100 val + 100 test images/species:
 
-## Benchmark knobs (environment variables)
+| Experiment | Runs |
+|---|---|
+| `arch` | EfficientNet-B0 / B3, DenseNet-121, ConvNeXt-Tiny, ResNet-50 — frozen, ImageNet-1k weights, 400 train imgs/species |
+| `finetune` | EfficientNet-B0 with the top 4 / 8 / 16 layers unfrozen, 400 train imgs/species |
+| `datascale` | EfficientNet-B0 frozen, 100 / 200 / 800 train imgs/species |
+
+The B0 / frozen / 400 run is shared by all three (head-only point; 400 point). Results and plots are in
+the [root README](../../README.md#ms3-benchmark-results).
+
+```bash
+wandb login                                          # once
+./src/model-training/vertex/run_benchmark.sh         # on Vertex AI (how the reported results were made)
+./src/model-training/benchmark.sh arch               # or locally, one experiment at a time
+uv run --project src/model-training python src/model-training/summarize_benchmark.py --models-dir models/v2
+uv run --project src/model-training --extra plots python src/model-training/plot_benchmark.py
+```
+
+**Run names:** `<platform>_<experiment>_<model>_[uf<layers unfrozen>_]n<train imgs/species>_<dataset>`,
+e.g. `vertex_ft_efficientnet_b0_uf8_n400_v2`. In W&B (project `palmpal`) the **group** is the dataset
+(`v1-dataset`, `v2-dataset`) and the **tags** are dataset + experiment(s), so each experiment can be
+filtered on its own.
+
+## Settings (environment variables)
 | Var | Default | Meaning |
 |---|---|---|
-| `MODEL` | `efficientnetb0` | `efficientnetb0`,`efficientnetb3`,`densenet121`,`convnext_tiny`,`mobilenetv2`,`resnet50` — or any raw timm name (e.g. `efficientnet_b0.ra_in1k`) |
-| `WEIGHTS` | `imagenet` | pretraining source (`imagenet` = timm pretrained, or `none`) |
-| `SAMPLES_PER_CLASS` | `0` | learning-curve control (`0` = all train imgs; e.g. `150`) |
-| `UNFREEZE` | `0` | fine-tune depth: top-N backbone **leaf layers** to unfreeze (`0` = head only) |
-| `INPUT_SIZE` | `0` | `0` = model default (e.g. 224, B3=300) |
-| `EPOCHS` / `BATCH_SIZE` / `LR` / `FT_LR` / `DROPOUT` / `PATIENCE` / `NUM_WORKERS` | 15 / 32 / 1e-3 / 1e-5 / 0.2 / 3 / 4 | training hyperparameters |
-| `USE_WANDB` | `false` | log to Weights & Biases (install the `wandb` extra) |
-| `OUTPUT_DIR` | `models/<run_name>` | where `model.pt` + metrics go |
-
-The **MS3 sweep** varies one axis at a time (`MODEL`, then `UNFREEZE`, then `SAMPLES_PER_CLASS`), each
-run writing its own `metrics.json` — see `benchmark.sh`.
-
-## Container (CPU-only)
-```bash
-./src/model-training/docker-shell.sh            # EfficientNetB0 / ImageNet baseline
-```
-> ⚠️ The container is **CPU-only** (Docker on Mac/Linux has no GPU) — fine for a smoke test, slow for a
-> real run. Use the local MPS path above, or **Vertex AI** training (MS3).
+| `MODEL` | `efficientnetb0` | short names (`efficientnetb0`, `efficientnetb3`, `densenet121`, `convnext_tiny`, `mobilenetv2`, `resnet50`) or any timm name with a pinned weights tag (e.g. `convnext_tiny.fb_in1k`) |
+| `PROCESSED_DIR` | `data/processed` | dataset version to train on (`data/processed_v2` for v2) |
+| `SAMPLES_PER_CLASS` | `0` | training images per species, randomly sampled with `SEED` (`0` = all); val/test are never subsampled |
+| `UNFREEZE` | `0` | fine-tuning depth: top-N backbone layers to train (`0` = head only). Norm layers stay frozen |
+| `EPOCHS` / `PATIENCE` | 15 / 3 | max epochs / early stopping on val loss (best epoch restored). The benchmark uses 25 |
+| `LR` / `FT_LR` | 1e-3 / 1e-5 | learning rate of the **head** / of **unfrozen backbone layers** |
+| `BATCH_SIZE` / `DROPOUT` / `SEED` / `NUM_WORKERS` / `INPUT_SIZE` | 32 / 0.2 / 42 / 4 / model default | other training settings |
+| `USE_WANDB`, `WANDB_PROJECT`, `WANDB_GROUP`, `WANDB_TAGS` | `false`, `palmpal`, –, – | W&B logging; tags are `,`- or `+`-separated |
+| `RUN_NAME`, `OUTPUT_DIR` | derived | run name; where `model.pt` + metrics go |
+| `DATA_VERSION`, `PLATFORM` | `v1`, `local` | recorded in W&B and `metrics.json` |
 
 ## Notes
-- **Train/serve parity:** eval and serving share one preprocessing recipe — resize to `input_size` then
-  normalize with the model's timm `mean`/`std`. Those values + the timm model name are recorded in both
-  `metrics.json` and the `model.pt` checkpoint, so the api-service can rebuild the exact model.
-- Fine-tuning keeps norm layers (BatchNorm/LayerNorm) frozen and in eval mode so pretrained statistics
-  aren't disturbed, and uses the lower `FT_LR` to avoid wrecking pretrained weights.
-- **iNaturalist / BioCLIP pretraining** is now first-class: pass the appropriate timm model name as
-  `MODEL` (a planned MS3 pretraining-axis experiment).
+- **Two learning rates:** the new head always trains at `LR` (it starts random); unfrozen backbone layers
+  train at the much lower `FT_LR`, so pretrained features are adjusted gently instead of overwritten
+  (catastrophic forgetting).
+- **Train/serve parity:** evaluation (and future serving) use one preprocessing recipe — resize to the
+  model's input size, then normalize with its mean/std — and those values are stored in `model.pt`.
+  `evaluate.py` reproduces `train.py`'s test scores exactly from the checkpoint alone.
+- **Pretraining:** all benchmark backbones use **ImageNet-1k** weights. iNaturalist-pretrained models were
+  excluded on purpose: 11 of our 32 species are iNaturalist 2021 classes and our photos come from
+  iNaturalist, so those models may have seen our test photos.
+- The container (`Dockerfile`) is **CPU-only** — fine for a smoke test, slow for real runs; use MPS or Vertex AI.
 - Outputs under `models/` are gitignored.
