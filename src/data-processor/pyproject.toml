@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "PalmPal — validate/dedupe + train/val/test split for palm images"
 requires-python = ">=3.12"
 dependencies = [
+    "google-cloud-storage>=2.14,<4",
     "pillow>=10.0",
 ]
 
