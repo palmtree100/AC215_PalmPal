@@ -10,13 +10,19 @@ references — so the predicted species can seed a grounded, educational convers
 
 ## Architecture
 
-The project has two run modes — a **build-once pipeline** and a **long-running app**:
+The project has a **local build pipeline**, a **cloud ML workflow** (MS3), and a **long-running app**:
 
 ```
-BUILD PIPELINE  (./run-pipeline.sh — runs start-to-finish, then exits)
-  iNaturalist API ─▶ data-collector ─▶ data-processor ─▶ model-training ─▶ models/model.keras
-                      (download/dedup)   (clean + split)    (EfficientNet)
+LOCAL BUILD PIPELINE  (./run-pipeline.sh — runs start-to-finish in containers, then exits)
+  iNaturalist API ─▶ data-collector ─▶ data-processor ─▶ model-training ─▶ models/<run>/model.pt
+                      (download/dedup)   (clean + split)    (PyTorch + timm)
   palm docs ───────▶ rag-cli: chunk ─▶ embed (Gemini/Vertex) ─▶ ChromaDB
+
+CLOUD ML WORKFLOW  (MS3 — Vertex AI, now "Gemini Enterprise Agent Platform")
+  Cloud Storage (raw photos, datasets v1/v2, models) ◀──▶ Vertex AI
+    • custom training jobs on NVIDIA T4s  (benchmark: 11 runs, 4 in parallel)
+    • Vertex AI Pipeline: preprocess ─▶ train (T4) ─▶ evaluate (quality gate) ─▶ report-metrics
+  Weights & Biases ◀── every training run (local, Vertex job, or pipeline) logs here
 
 APP  (docker compose up — stays running to serve users)
   frontend-app (Streamlit UI) ─▶ api-service (gateway) ─┬▶ vision model   (/api/identify, local)
@@ -28,23 +34,93 @@ with per-container dependencies managed by **`uv`**.
 
 ---
 
+## Milestone 3: what's new
+
+### Changes since MS2
+| Area | MS2 | MS3 |
+|---|---|---|
+| **Training framework** | TensorFlow / Keras | **PyTorch + [timm](https://github.com/huggingface/pytorch-image-models)** (`train.py` rewritten; checkpoint `model.pt` stores everything needed to rebuild the model) |
+| **Dataset** | v1: 500 photos/species, 70/15/15 split | **v2: 1,050 photos/species collected; fixed 100 val + 100 test per species; ~850 train per species** — built by *extending* v1's split, never reshuffling it ([Dataset](#dataset)) |
+| **Experiment tracking** | `metrics.json` only | **Weights & Biases** for every run (group = dataset version, tags = experiment) |
+| **Cloud training** | — | **Vertex AI custom jobs** on NVIDIA T4s; 11-run benchmark, 4 jobs at a time |
+| **ML workflow** | local `run-pipeline.sh` | **Vertex AI Pipeline**: preprocess → train → evaluate → report, each step a container in Artifact Registry |
+| **Benchmark** | one baseline | **architecture × fine-tuning depth × data scaling** ([Results](#ms3-benchmark-results)) |
+| **Evaluation** | inside training | standalone **`evaluate.py`** (rebuilds the model from `model.pt` alone) + a quality gate in the pipeline |
+
+### MS3 objectives
+1. **Advanced training workflows: experiment tracking + serverless training** — every run logged to
+   the W&B project `palmpal`; Vertex AI custom training jobs on NVIDIA T4s
+   ([`src/model-training/vertex/`](src/model-training/vertex/README.md)), including the full 11-run
+   [benchmark](#ms3-benchmark-results); the same configuration trained on a Mac, as a Vertex job and in
+   the Vertex pipeline gives macro-F1 0.5327 / 0.5326 / 0.5326.
+2. **Serverless deployment**
+3. **ML workflow: Vertex AI pipeline** — [`src/ml-workflow/`](src/ml-workflow/README.md):
+   preprocess → train → evaluate → report-metrics, each step a container in Artifact Registry; the final
+   run `vertex-pipeline-efficientnet-b0-n400-v2` succeeded, and its preprocess step rebuilt dataset v2
+   identically from the raw photos.
+4. **Production monitoring**
+5. **Working API + tests**
+
+**Evidence screenshots** are in [`docs/ms3/screenshots/`](docs/ms3/screenshots/): the Vertex AI custom job,
+its W&B run, the pipeline graph and its metrics, and the W&B benchmark view.
+
+### Reproduce the MS3 work
+```bash
+# 0) one-time cloud setup: see src/model-training/vertex/README.md (APIs, roles, bucket, GPU quota)
+
+# 1) data: collect up to 1,050 photos/species, then build dataset v2 by extending v1's frozen split
+MAX_PER_SPECIES=1050 uv run --project src/data-collector python src/data-collector/collect.py --download
+FROZEN_SPLITS=data/processed/splits.csv OUT_DIR=data/processed_v2 \
+  uv run --project src/data-processor python src/data-processor/extend.py
+
+# 2) Vertex AI training: upload data + code, then run the whole benchmark (11 T4 jobs, 4 at a time)
+DATA_VERSION=v2 ./src/model-training/vertex/upload_data.sh
+./src/model-training/vertex/package-trainer.sh
+./src/model-training/vertex/run_benchmark.sh
+
+# 3) results table + plots (reads models/v2/*/metrics.json)
+uv run --project src/model-training python src/model-training/summarize_benchmark.py --models-dir models/v2
+uv run --project src/model-training --extra plots python src/model-training/plot_benchmark.py
+
+# 4) Vertex AI pipeline: upload inputs, build/push the step images, run it
+./src/ml-workflow/upload_raw_data.sh
+./src/ml-workflow/build_images.sh
+uv run --project src/ml-workflow python src/ml-workflow/pipeline.py run --samples-per-class 400 --epochs 25
+```
+
+### Notes
+- **GCP projects:** MS3 training, the bucket (`gs://palmpal-image-classifier`), the image repo
+  (`palmpal-classifier-pipeline`) and the pipeline live in project **`palmpal`**; the deployed app lives in
+  a teammate's project. All project-specific values are environment variables in the scripts, so the
+  training/pipeline work can move projects without code changes.
+- **Serving still uses the MS2 model.** The api-service still loads the MS2 TensorFlow model
+  (`models/efficientnetb0_imagenet_n0_uf0/model.keras`). Switching it to the new PyTorch models is planned
+  for the next milestone (the `model.pt` checkpoint was designed for it; `evaluate.py` already rebuilds a
+  model from the checkpoint alone).
+- **Naming:** Vertex AI was renamed **Gemini Enterprise Agent Platform** in April 2026; the API
+  (`aiplatform.googleapis.com`) and `gcloud ai` commands are unchanged.
+
+---
+
 ## Repository structure
 
 ```
 PalmPal/
-├── run-pipeline.sh          # one command: collect → process → train (+ RAG indexing later)
+├── run-pipeline.sh          # one command (local, containers): collect → process → train (+ RAG indexing)
 ├── docker-compose.yml       # all services (pipeline jobs + app services)
 ├── .env.example             # copy to .env (gitignored) before running
-├── data/                    # images gitignored; species.csv + manifest.csv committed (snapshot)
-├── models/                  # trained models + metrics (gitignored)
+├── data/                    # images gitignored; species.csv + manifest.csv committed (dataset snapshot)
+├── models/                  # trained models + metrics (gitignored); models/v2/ = MS3 benchmark
+├── docs/ms3/                # MS3 figures + evidence screenshots
 └── src/
     ├── data-collector/      # iNaturalist image download
-    ├── data-processor/      # validate/dedup + train/val/test split
-    ├── model-training/      # transfer-learning baseline + benchmark harness
+    ├── data-processor/      # validate/dedup + split (process.py) + versioned extension (extend.py)
+    ├── model-training/      # PyTorch training, evaluation, benchmark; vertex/ = Vertex AI jobs
+    ├── ml-workflow/         # Vertex AI pipeline (KFP): preprocess → train → evaluate → report
     ├── rag-service/         # RAG: index CLI (cli.py) + rag-api (api.py); Gemini/Vertex + ChromaDB
     ├── api-service/         # app gateway (FastAPI): vision /api/identify + /api/chat proxy → rag-api
     ├── frontend-app/        # Streamlit UI only
-    └── mcp-service/ ...      # stubs for later milestones
+    └── mcp-service/ ...     # stubs for later milestones
 ```
 
 ---
@@ -54,9 +130,9 @@ PalmPal/
 ### Prerequisites
 - **Docker Desktop** running
 - Copy the env template: `cp .env.example .env`
-- (RAG only) a GCP service-account key at `secrets/llm-service-account.json` — see `src/data-collector/README.md` / the RAG service README
+- (RAG / cloud) a GCP service-account key in `secrets/` (gitignored) — see the service READMEs
 
-### Run the full pipeline (one command)
+### Run the full local pipeline (one command)
 ```bash
 ./run-pipeline.sh
 ```
@@ -69,7 +145,7 @@ MODEL=densenet121 EPOCHS=10 SAMPLES_PER_CLASS=150 ./run-pipeline.sh
 ```bash
 docker compose run --rm data-collector --all   # download images + build manifest
 docker compose run --rm data-processor         # clean + train/val/test split
-docker compose run --rm model-training         # train baseline
+docker compose run --rm model-training         # train (CPU in the container)
 ```
 
 ### Run the app
@@ -85,10 +161,10 @@ GCP key in `secrets/` and an indexed corpus (`run-pipeline.sh` or the `rag-cli` 
 docker compose run --rm rag-cli python cli.py --help    # chunk → embed → load ChromaDB
 ```
 
-### Local dev / GPU
-The containers are CPU-only. For fast training use a GPU host — locally on Apple Silicon via
-`tensorflow-metal` (see `src/model-training/README.md`), or Vertex AI (MS3). The baseline in this repo
-was trained on a Mac GPU.
+### Fast training (GPU)
+The containers are CPU-only. On Apple Silicon, PyTorch uses the Mac GPU (**MPS**) automatically when
+run with `uv` (see [`src/model-training/README.md`](src/model-training/README.md)); in the cloud, use
+**Vertex AI** on a T4 ([`src/model-training/vertex/README.md`](src/model-training/vertex/README.md)).
 
 ---
 
@@ -96,10 +172,11 @@ was trained on a Mac GPU.
 
 | Stage | Does | In → Out |
 |---|---|---|
-| **data-collector** | Downloads research-grade, **CC-licensed** iNaturalist photos for the top-32 palm species (selected: top 40 by observations → keep the 32 with the most CC photos); resizes to 512px; **content-deduped** and **idempotent** | API → `data/raw/`, `data/species.csv`, `data/manifest.csv` |
-| **data-processor** | Validates (drops corrupt), dedups, seeded **70/15/15 stratified split** | `data/raw/` → `data/processed/{train,val,test}/<species>/` + `splits.csv` |
-| **model-training** | Transfer-learning baseline **and** benchmark harness; every axis (`MODEL`, `WEIGHTS`, `SAMPLES_PER_CLASS`, `UNFREEZE`) is a config knob | `data/processed/` → `models/<run>/model.keras` + `metrics.json` |
-| **RAG indexing** *(in progress)* | chunk → embed (Gemini/Vertex) → load into ChromaDB | palm docs → populated vector DB |
+| **data-collector** | Downloads research-grade, **CC-licensed** iNaturalist photos for the top-32 palm species (selected: top 40 by observations → keep the 32 with the most CC photos); resizes to 512px; **content-deduped** and **idempotent** (re-running with a higher `MAX_PER_SPECIES` only adds photos) | API → `data/raw/`, `data/species.csv`, `data/manifest.csv` |
+| **data-processor** | `process.py`: validates (drops corrupt), dedups, seeded **observation-grouped** split. `extend.py`: builds a **new dataset version from a frozen split** — keeps every earlier val/test photo in place, adds new observations, verifies there is no leakage | `data/raw/` → `data/processed[_v2]/{train,val,test}/<species>/` + `splits.csv` |
+| **model-training** | PyTorch + timm training, `evaluate.py`, the benchmark (local `benchmark.sh` or Vertex `run_benchmark.sh`), results summary + plots | `data/processed*/` → `models/<run>/model.pt` + `metrics.json` + `history.json` |
+| **ml-workflow** | Vertex AI pipeline: preprocess (data-processor image) → train (GPU image) → evaluate (quality gate) → report-metrics | raw photos in GCS → dataset, model, metrics in GCS |
+| **RAG indexing** | chunk → embed (Gemini/Vertex) → load into ChromaDB | palm docs → populated vector DB |
 
 Each service has its own `README.md` with full details.
 
@@ -108,34 +185,104 @@ Each service has its own `README.md` with full details.
 ## Dataset
 
 - **32 palm species** (family Arecaceae), selected by Creative-Commons image availability.
-- **500 content-unique, CC-licensed images per species = 16,000 total** (~1.3 GB), resized to 512px.
-- **Observation-grouped** split (uneven per class, by design — whole observations stay together):
-  **~11,214 train / 2,339 val / 2,447 test**.
+- Photos are research-grade, CC-licensed iNaturalist images, **content-deduplicated**, resized to 512px.
+- **Observation-grouped splits:** all photos of one iNaturalist observation (one plant, one person) stay
+  in the same split, so near-duplicate photos can't leak between train and test.
 
-**Data versioning:** the images are too large for git (gitignored), but `data/species.csv` (the species
-list) and `data/manifest.csv` (one row per image: photo ID, license, source URL) **are committed** — so
-the exact dataset is reproducible from the repo by re-running the collector.
+| Version | Photos per species | Train | Val | Test | Used for |
+|---|---|---|---|---|---|
+| **v1** (MS2) | 500 | 11,214 (~350/species) | 2,339 (~73/species) | 2,447 (~76/species) | MS2 baseline, first MS3 runs |
+| **v2** (MS3) | 1,050 collected | 27,142 (838–850/species) | **3,200 (100/species)** | **3,201 (100/species**¹**)** | MS3 benchmark + pipeline |
+
+¹ One species keeps 101 test photos, because v1's test set already held 101 and v2 never drops a v1 photo.
+
+**How v2 was built (data versioning):** re-running a random split after adding photos would reshuffle every
+observation and produce a new test set, making old and new results incomparable — a fixed seed can't
+prevent that. So `extend.py` treats v1's recorded `splits.csv` as **frozen**: v1's val/test photos stay put,
+val and test are topped up to 100 per species with **new** observations, and everything else goes to train.
+It then verifies that frozen photos kept their split and that **no observation appears in two splits**
+(57 extra photos of already-split observations were dropped to guarantee this). The Vertex pipeline's
+preprocess step rebuilds v2 in the cloud from the raw photos and produces the **identical** split
+(all 33,543 photos assigned the same way).
+
+**What's versioned in git:** images are gitignored (too large), but `data/species.csv` and
+`data/manifest.csv` (one row per photo: photo ID, observation ID, license, source URL; 33,600 rows) are
+committed, as are the processors that turn them into each version.
 
 **Licensing:** only CC-licensed, research-grade photos are downloaded (`cc0, cc-by, cc-by-nc, cc-by-sa,
 cc-by-nc-sa`); all-rights-reserved photos are skipped. Each image's license is recorded in the manifest.
 
 ---
 
-## Model & baseline results
+## MS3 benchmark results
 
-**Baseline:** EfficientNetB0, ImageNet weights, frozen backbone + trained head, 32 classes.
+All runs: dataset **v2**, ImageNet-1k weights (timm, tags pinned), Adam, batch 32, dropout 0.2, head
+learning rate 1e-3, unfrozen-backbone learning rate 1e-5, up to **25 epochs with early stopping** on
+validation loss (patience 3), seed 42, scored on the **same test set** (100 photos/species).
+Headline metric: **macro-F1** (every species counts equally). Trained on Vertex AI (NVIDIA T4);
+logged to W&B (group `v2-dataset`).
 
-| Metric | Value |
-|---|---|
-| Top-1 accuracy | **51.9%** |
-| Top-5 accuracy | **83.3%** |
-| Macro-F1 | **0.51** |
+![Fine-tuning beats a bigger model and twice the data](docs/ms3/figures/levers.png)
 
-Random guessing = 3.1% (1/32). Trained on a **leakage-free, observation-grouped split** (all photos of one
-iNaturalist observation stay in a single split). This is a strong floor from a *frozen* backbone; per-class
-F1 ranges 0.23–0.73, with look-alike palms (Trachycarpus, Phoenix) hardest — i.e. fine-grained *similarity*,
-not data quantity, is the bottleneck. **Planned (MS3):** fine-tuning (unfreezing), **iNaturalist-pretrained**
-backbones, and an architecture × pretraining × images-per-class benchmark (all already config knobs).
+**Headline:** unfreezing EfficientNet-B0's top 16 layers (**macro-F1 0.614, +8.1 points**) beats both a
+bigger frozen backbone (ConvNeXt-Tiny, +2.7) and doubling the training data (+2.0). For look-alike palm
+species, adapting the pretrained features matters more than model size or more photos.
+
+### 1. Architecture (frozen backbone, 400 train images/species)
+| Model | Weights | Top-1 | Top-5 | Macro-F1 |
+|---|---|---|---|---|
+| ConvNeXt-Tiny | `convnext_tiny.fb_in1k` | 56.5% | 87.4% | **0.560**\* |
+| EfficientNet-B3 | `efficientnet_b3.ra2_in1k` | 55.8% | 86.8% | 0.557 |
+| EfficientNet-B0 | `efficientnet_b0.ra_in1k` | 53.7% | 84.7% | 0.533 |
+| ResNet-50 | `resnet50.a1_in1k` | 53.6% | 85.0% | 0.532\* |
+| DenseNet-121 | `densenet121.ra_in1k` | 52.3% | 84.1% | 0.520 |
+
+\* Still improving near the 25-epoch limit (best epoch 24 / 25), so slightly underestimated.
+All weights are ImageNet-1k only, so architecture is the only difference.
+
+### 2. Fine-tuning depth (EfficientNet-B0, 400 train images/species)
+| Unfrozen | Share of weights trained | Top-1 | Top-5 | Macro-F1 |
+|---|---|---|---|---|
+| Head only (frozen) | 1% | 53.7% | 84.7% | 0.533 |
+| Top 4 layers | 23% | 56.9% | 86.5% | 0.566 |
+| Top 8 layers | 36% | 59.0% | 87.8% | 0.589 |
+| **Top 16 layers** | 58% | **61.5%** | **89.2%** | **0.614** |
+
+### 3. Data scaling (EfficientNet-B0 frozen; same val/test at every point)
+| Train images/species | Top-1 | Top-5 | Macro-F1 |
+|---|---|---|---|
+| 100 | 44.2% | 77.8% | 0.440 |
+| 200 | 47.1% | 81.4% | 0.467 |
+| 400 | 53.7% | 84.7% | 0.533 |
+| 800 | 55.6% | 86.6% | 0.553 |
+
+<p>
+  <img src="docs/ms3/figures/finetune.png" width="49%" alt="Fine-tuning curve">
+  <img src="docs/ms3/figures/datascale.png" width="49%" alt="Data-scaling curve">
+</p>
+
+The B0 / frozen / 400-images run is shared by all three experiments (it is the head-only point and the
+400 point). The plots and tables are generated from `models/v2/*/metrics.json` by
+`plot_benchmark.py` and `summarize_benchmark.py`; see also [`arch.png`](docs/ms3/figures/arch.png).
+
+### Reproducibility
+The identical configuration (B0, frozen, 400/species, v2, seed 42) was trained three ways:
+
+| Where | Top-1 | Top-5 | Macro-F1 |
+|---|---|---|---|
+| Mac (Apple GPU, PyTorch 2.15) | 53.70% | 84.32% | 0.5327 |
+| Vertex AI custom job (T4, PyTorch 2.4) | 53.67% | 84.66% | 0.5326 |
+| Vertex AI pipeline (T4, own container, dataset rebuilt in the cloud) | 53.67% | 84.66% | 0.5326 |
+
+### Caveats
+- **One run per configuration** (seed 42); small differences (about 1 point) are within run-to-run noise.
+- **ConvNeXt-Tiny and ResNet-50** were still improving near the 25-epoch cap.
+- **iNaturalist-pretrained backbones were deliberately excluded:** 11 of our 32 species are among
+  iNaturalist 2021's 10,000 classes, and our photos come from iNaturalist, so those models may have
+  seen our test photos (data leakage). All backbones use ImageNet-1k weights instead.
+- Fine-tuning gains were still rising at 16 layers; deeper fine-tuning is a natural next step.
+
+*MS2 baseline for reference (TensorFlow, v1, frozen EfficientNet-B0): top-1 51.9%, top-5 83.3%, macro-F1 0.51.*
 
 ---
 
@@ -167,9 +314,10 @@ Online) for the RAG corpus.
 
 - **Fine-grained identification:** many palms look alike; single-photo ID is error-prone without flowers,
   fruit, or scale cues.
-- **Data quality/imbalance:** rare species have fewer images; labels/taxonomy can conflict across sources.
+- **Data quality/imbalance:** rare species have fewer observations; labels/taxonomy can conflict across sources.
 - **LLM hallucination:** mitigated by grounding chatbot answers in retrieved, sourced documents (RAG).
-- **Scope/resources:** training, hosting, and scaling are constrained by the course timeline and budget.
+- **Scope/resources:** training, hosting, and scaling are constrained by the course timeline and budget
+  (GPU quota and cloud costs).
 
 ## References
 
@@ -177,6 +325,7 @@ Online) for the RAG corpus.
 2. Palm Seedlings species archive: https://palmseedlings.com/species/
 3. Ferreira et al. (2020). *Individual tree detection and species classification of Amazonian palms using
    UAV images and deep learning.* Forest Ecology and Management, 475, 118397.
+4. Van Horn et al. (2021). *Benchmarking Representation Learning for Natural World Image Collections.* CVPR.
 
 ---
 
