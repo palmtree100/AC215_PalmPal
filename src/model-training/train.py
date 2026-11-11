@@ -268,7 +268,10 @@ def main():
         try:
             import wandb as _wandb
             wandb = _wandb
-            wandb.init(project=os.environ.get("WANDB_PROJECT", "palmpal"), name=RUN_NAME, config={
+            # group = dataset (e.g. "v2-dataset"); tags = dataset + experiment(s), "+" or "," separated
+            tags = [t for t in os.environ.get("WANDB_TAGS", "").replace("+", ",").split(",") if t]
+            wandb.init(project=os.environ.get("WANDB_PROJECT", "palmpal"), name=RUN_NAME,
+                       group=os.environ.get("WANDB_GROUP") or None, tags=tags or None, config={
                 "model": MODEL, "timm_name": timm_name, "weights": WEIGHTS,
                 "samples_per_class": SAMPLES_PER_CLASS, "unfreeze": UNFREEZE,
                 "epochs": EPOCHS, "batch_size": BATCH_SIZE,

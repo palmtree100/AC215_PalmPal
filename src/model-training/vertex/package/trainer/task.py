@@ -40,6 +40,8 @@ def main():
     ap.add_argument("--model-out", default="", help="gs://bucket/model/<run> (where to upload artifacts)")
     ap.add_argument("--wandb-key", default="")
     ap.add_argument("--wandb-project", default="palmpal")
+    ap.add_argument("--wandb-group", default="")
+    ap.add_argument("--wandb-tags", default="", help='"+"-separated, e.g. v2+arch (commas split gcloud args)')
     ap.add_argument("--run-name", default="")
     ap.add_argument("--data-version", default="v1")
     ap.add_argument("--model", default="efficientnetb0")
@@ -69,6 +71,8 @@ def main():
         "SEED": args.seed,
         "DATA_VERSION": args.data_version,
         "WANDB_PROJECT": args.wandb_project,
+        "WANDB_GROUP": args.wandb_group,
+        "WANDB_TAGS": args.wandb_tags,
         "PLATFORM": "vertex",
     })
     if args.run_name:
