@@ -249,10 +249,17 @@ def main():
           f"val={len(val_loader.dataset)} test={len(test_loader.dataset)} | "
           f"model={timm_name} size={size} device={device.type}")
 
-    # ---- optimizer: lower LR when fine-tuning so pretrained weights aren't wrecked ----
-    lr = FT_LR if UNFREEZE > 0 else LR
-    trainable = [p for p in model.parameters() if p.requires_grad]
-    optimizer = torch.optim.Adam(trainable, lr=lr)
+    # ---- optimizer: two learning rates ----
+    # The new head starts random, so it always trains at the normal LR. Unfrozen backbone
+    # layers already hold good pretrained features, so they get the much lower FT_LR —
+    # big updates there would wreck them (catastrophic forgetting).
+    head_params = [p for p in model.get_classifier().parameters() if p.requires_grad]
+    head_ids = {id(p) for p in head_params}
+    backbone_params = [p for p in model.parameters() if p.requires_grad and id(p) not in head_ids]
+    param_groups = [{"params": head_params, "lr": LR}]
+    if backbone_params:
+        param_groups.append({"params": backbone_params, "lr": FT_LR})
+    optimizer = torch.optim.Adam(param_groups)
     criterion = nn.CrossEntropyLoss()
 
     # ---- W&B (optional) ----
@@ -264,7 +271,11 @@ def main():
             wandb.init(project=os.environ.get("WANDB_PROJECT", "palmpal"), name=RUN_NAME, config={
                 "model": MODEL, "timm_name": timm_name, "weights": WEIGHTS,
                 "samples_per_class": SAMPLES_PER_CLASS, "unfreeze": UNFREEZE,
-                "epochs": EPOCHS, "batch_size": BATCH_SIZE, "lr": lr,
+                "epochs": EPOCHS, "batch_size": BATCH_SIZE,
+                "lr_head": LR, "lr_backbone": FT_LR if backbone_params else None,
+                "seed": SEED, "n_train": n_train,
+                "data_version": os.environ.get("DATA_VERSION", "v1"),
+                "platform": os.environ.get("PLATFORM", "local"),
                 "input_size": size, "num_classes": num_classes, "framework": "pytorch",
             })
         except ImportError:
@@ -323,7 +334,10 @@ def main():
         "config": {
             "model": MODEL, "timm_name": timm_name, "weights": WEIGHTS,
             "samples_per_class": SAMPLES_PER_CLASS, "unfreeze": UNFREEZE,
-            "epochs": EPOCHS, "batch_size": BATCH_SIZE, "lr": lr, "ft_lr": FT_LR,
+            "epochs": EPOCHS, "batch_size": BATCH_SIZE,
+            "lr_head": LR, "lr_backbone": FT_LR if backbone_params else None,
+            "n_train": n_train, "data_version": os.environ.get("DATA_VERSION", "v1"),
+            "platform": os.environ.get("PLATFORM", "local"),
             "input_size": size, "seed": SEED, "framework": "pytorch",
             "mean": mean, "std": std,
         },
