@@ -97,6 +97,10 @@ uv run --project src/ml-workflow python src/ml-workflow/pipeline.py run --sample
   (`models/efficientnetb0_imagenet_n0_uf0/model.keras`). Switching it to the new PyTorch models is planned
   for the next milestone (the `model.pt` checkpoint was designed for it; `evaluate.py` already rebuilds a
   model from the checkpoint alone).
+- **Multi-GPU / distributed training: not used.** Each run fits comfortably on one NVIDIA T4 (an
+  EfficientNet-B0 run takes about 20 minutes including startup), so instead of splitting one run across
+  GPUs, the benchmark runs **4 independent jobs in parallel** (one T4 each). Data-parallel training would
+  add complexity without a meaningful speed-up at this model and dataset size.
 - **Naming:** Vertex AI was renamed **Gemini Enterprise Agent Platform** in April 2026; the API
   (`aiplatform.googleapis.com`) and `gcloud ai` commands are unchanged.
 
@@ -165,6 +169,64 @@ docker compose run --rm rag-cli python cli.py --help    # chunk → embed → lo
 The containers are CPU-only. On Apple Silicon, PyTorch uses the Mac GPU (**MPS**) automatically when
 run with `uv` (see [`src/model-training/README.md`](src/model-training/README.md)); in the cloud, use
 **Vertex AI** on a T4 ([`src/model-training/vertex/README.md`](src/model-training/vertex/README.md)).
+
+---
+
+## API
+
+The **api-service** (FastAPI, [`src/api-service/backend.py`](src/api-service/backend.py)) exposes the
+model. Full details (request formats, error codes, verified results): [`src/api-service/API_DOCUMENTATION.md`](src/api-service/API_DOCUMENTATION.md).
+
+- **Local:** `docker compose up`, then `http://localhost:8000` — interactive docs at `http://localhost:8000/docs`
+- **Deployed:** see [Deployment](#deployment-cloud-run)
+
+| Method | Endpoint | Does |
+|---|---|---|
+| GET | `/health` | Health check → `{"status": "ok", ...}` |
+| POST | `/api/identify` | Identify the palm in an uploaded JPG/PNG (`multipart/form-data`, field `file`) → top-1 species + confidence + top-5 |
+| POST | `/api/chat` | Ask a palm question (`{"question": "..."}`); forwarded to the RAG service → `answer`, `sources` |
+| GET | `/api/species` | The 32 supported species (static list) |
+
+```bash
+curl http://localhost:8000/health
+
+curl -X POST http://localhost:8000/api/identify -F "file=@my_palm.jpg"
+# {"species": "...", "confidence": 0.71, "top5": [{"species": "...", "confidence": 0.71}, ...], "mock": false}
+
+curl -X POST http://localhost:8000/api/chat \
+  -H "Content-Type: application/json" \
+  -d '{"question": "How often should I water a date palm?"}'
+```
+
+Tests: `src/api-service/tests/` (pytest). Request logging / monitoring: [`src/api-service/MONITORING.md`](src/api-service/MONITORING.md).
+
+---
+
+## Deployment (Cloud Run)
+
+**What is deployed:** the **api-service** container ([`src/api-service/Dockerfile`](src/api-service/Dockerfile)),
+which serves the API above on port **8000**. It needs:
+- `MODEL_DIR` — a folder **inside the container** holding the vision model (`model.keras` + `metrics.json`).
+  Locally, docker compose mounts `./models` into the container; Cloud Run has no such mount, so the model
+  must be built into the image or downloaded from Cloud Storage at startup.
+- `RAG_API_URL` — the URL of the deployed rag-api (otherwise `/api/chat` returns 503).
+
+**Deploy / redeploy** (standard Cloud Run flow; values in `<...>` are the live deployment's — to be filled
+in by the teammate who deployed it):
+```bash
+# build for Google's machines (linux/amd64) and push to Artifact Registry
+docker buildx build --platform linux/amd64 \
+  -t <REGION>-docker.pkg.dev/<PROJECT>/<REPO>/api-service:<TAG> --push src/api-service
+
+# deploy (re-running these two commands redeploys: Cloud Run creates a new revision)
+gcloud run deploy <SERVICE> \
+  --image <REGION>-docker.pkg.dev/<PROJECT>/<REPO>/api-service:<TAG> \
+  --region <REGION> --port 8000 --memory 2Gi \
+  --set-env-vars MODEL_DIR=<MODEL_DIR>,RAG_API_URL=<RAG_API_URL> \
+  --allow-unauthenticated        # public access; or grant the teaching staff the Cloud Run Invoker role
+```
+**Live service:** `<SERVICE URL>` · project `<PROJECT>` · region `<REGION>` · logs: Cloud Console →
+Logging → Logs Explorer, filtered to the Cloud Run service.
 
 ---
 
