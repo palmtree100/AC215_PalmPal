@@ -168,3 +168,73 @@ Status: Cloud Logging verification pending deployment.
 - Test exception logging.
 - Add automated API tests.
 - Document the deployed API URL and usage examples.
+
+
+## Production Monitoring — Google Cloud Run
+
+### Deployment Environment
+- Google Cloud project ID: `palmpal-514210`
+- Cloud Run service: `palmpal`
+- Region: `us-central1`
+- Application URL: https://palmpal-wfabokkqhq-uc.a.run.app/
+- Monitoring platform: Google Cloud Logging (Logs Explorer)
+
+### How to Access Production Logs
+1. Open https://console.cloud.google.com/logs/query?project=palmpal-514210
+2. Select the PalmPal project.
+3. Set the time range (for example, Last 1 day).
+4. Enter a Logs Explorer query and click Run query.
+
+### All Cloud Run Logs
+```text
+resource.type="cloud_run_revision"
+resource.labels.service_name="palmpal"
+```
+
+### Vision Backend Container Logs
+```text
+resource.type="cloud_run_revision"
+resource.labels.service_name="palmpal"
+labels.container_name="backend"
+```
+
+### HTTP Request Logs
+```text
+resource.type="cloud_run_revision"
+logName="projects/palmpal-514210/logs/run.googleapis.com%2Frequests"
+```
+
+### HTTP Server Errors
+```text
+resource.type="cloud_run_revision"
+httpRequest.status>=500
+```
+
+### What Is Monitored
+- Cloud Run HTTP request status codes, methods, and latency.
+- Application output through stdout and stderr.
+- Container startup, shutdown, and health-check events.
+- HTTP server errors when present in Cloud Run request logs.
+
+### Production Verification — November 12, 2026
+During a 24-hour observation window, Logs Explorer returned:
+- 631 HTTP request log entries.
+- 407 stdout log entries.
+- 350 stderr log entries.
+- 80 system log entries.
+- 167 log entries attributed to the backend container.
+
+An inspected HTTP request returned status 200 with a latency of approximately 32.99 ms. This request served a frontend JavaScript asset, not a model prediction.
+
+### Monitoring Scope and Verification Notes
+
+Google Cloud Logging is enabled and operational for the deployed PalmPal Cloud Run service. Production verification confirmed access to HTTP request logs, response status codes, latency measurements, application output, and container lifecycle events.
+
+Custom FastAPI request tracing (`request_id` and `duration_ms`) was implemented and tested locally; however, its availability in the deployed environment has not yet been verified.
+
+Cloud Run provides the basic production logging and performance visibility required for this milestone.
+
+
+### Summary
+Google Cloud Logging is operational for the deployed PalmPal Cloud Run service. Request metadata, response latency, application output, and container lifecycle events are accessible through Logs Explorer. This provides basic production logging, while custom API tracing and internal model-service observability remain unverified.
+
