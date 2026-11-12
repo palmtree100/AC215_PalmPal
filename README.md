@@ -391,5 +391,5 @@ Online) for the RAG corpus.
 
 ---
 
-*Team PalmPal — AC215/E115.* Both members are plant enthusiasts applying modern AI to a visually rich,
+*Team PalmPal — AC215/E115.* Members are plant enthusiasts applying modern AI to a visually rich,
 globally distributed domain. 🌴
