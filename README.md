@@ -234,10 +234,11 @@ Logging → Logs Explorer, filtered to the Cloud Run service.
 
 For the current UI/backend setup, `cloudrun-full-stack.deploy.yaml` runs all four
 containers in one Cloud Run service:  
-UI (Streamlit)  
-Vision model (PyTorch) API 
-RAG API,  
-ChromaDB,  
+* UI     
+* Vision model API   
+* RAG API   
+* ChromaDB   
+
 The containers communicate over `127.0.0.1`; only
 Streamlit is exposed to Cloud Run ingress. They scale and deploy together.
 
