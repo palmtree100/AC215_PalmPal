@@ -29,7 +29,7 @@ APP  (docker compose up — stays running to serve users)
                                                         └▶ rag-api ─▶ ChromaDB + Gemini/Vertex  (/api/chat)
 ```
 
-Each component is its own container (course `project-setup-template`), wired via `docker-compose.yml`,
+Each component is its own container (course `project-setup-template`), wired via `docker-compose-rag-n-ui.yml`,
 with per-container dependencies managed by **`uv`**.
 
 ---
@@ -242,6 +242,9 @@ containers in one Cloud Run service:
 The containers communicate over `127.0.0.1`; only
 Streamlit is exposed to Cloud Run ingress. They scale and deploy together.
 
+The deployment steps are also available in
+[`src/rag-service/deploy_gcp_cloud_run_service_steps.sh`](src/rag-service/deploy_gcp_cloud_run_service_steps.sh).
+
 From the repository root in a terminal window, set your project and region, enable the
 required APIs, create an Artifact Registry repository once, and authenticate
 Docker:
@@ -264,22 +267,22 @@ gcloud auth configure-docker "${REGION}-docker.pkg.dev"
 Build and push the four images:
 
 ```bash
-docker build -f palmpal-rag/Dockerfile.api \
-  -t "${REGISTRY}/rag-api:latest" palmpal-rag
-docker build -f palmpal-rag/Dockerfile.chroma \
-  -t "${REGISTRY}/chromadb:latest" palmpal-rag
-docker build -f palmpal-ui/Dockerfile.cloudrun \
-  -t "${REGISTRY}/palmpal-backend:latest" .
-docker build -f palmpal-ui/Dockerfile \
-  -t "${REGISTRY}/palmpal-ui:latest" palmpal-ui
+docker build -f src/rag-service/Dockerfile.api \
+  -t "${REGISTRY}/rag-api:latest" src/rag-service
+docker build -f src/rag-service/Dockerfile.chroma \
+  -t "${REGISTRY}/chromadb:latest" src/rag-service
+docker build -f src/api-service/Dockerfile \
+  -t "${REGISTRY}/api-service:latest" src/api-service
+docker build -f src/frontend-app/Dockerfile \
+  -t "${REGISTRY}/frontend-app:latest" src/frontend-app
 
 docker push "${REGISTRY}/rag-api:latest"
 docker push "${REGISTRY}/chromadb:latest"
-docker push "${REGISTRY}/palmpal-backend:latest"
-docker push "${REGISTRY}/palmpal-ui:latest"
+docker push "${REGISTRY}/api-service:latest"
+docker push "${REGISTRY}/frontend-app:latest"
 ```
 
-In `palmpal-rag/cloudrun-full-stack.yaml`, replace each image placeholder with
+In `src/rag-service/cloudrun-full-stack.yaml`, replace each image placeholder with
 its full Artifact Registry image URI and replace `PROJECT_ID` with your
 project ID. Grant the default Cloud Run runtime service account
 `roles/aiplatform.user` (use your configured runtime service account instead
@@ -292,7 +295,7 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" \
   --member="serviceAccount:${RUNTIME_SERVICE_ACCOUNT}" \
   --role=roles/aiplatform.user
 
-gcloud run services replace palmpal-rag/cloudrun-full-stack.yaml \
+gcloud run services replace src/rag-service/cloudrun-full-stack.yaml \
   --region="$REGION" \
   --project="$PROJECT_ID"
 ```
@@ -308,27 +311,30 @@ gcloud run services add-iam-policy-binding palmpal \
   --role=roles/run.invoker
 ```
 
-The Cloud Run backend image copies `selected_model/model.pt` and
-`selected_model/metrics.json` into the image and serves the PyTorch/timm model.
-Rebuild and push that backend image after changing the selected model, then
-redeploy the Cloud Run service with the updated backend image URI.
+The `api-service` image serves vision inference and proxies chat requests to
+`rag-api`. Its model files must be available at the configured `MODEL_DIR`
+inside the container; the current Dockerfile only copies files from
+`src/api-service`.
 
-To publish a new selected model without rebuilding the other images, from the
-repository root run:
+To redeploy the API service without rebuilding the other images, from the
+repository root run. Ensure any changed model files are included in its build
+context first:
 
 ```bash
 TAG="$(date -u +%Y%m%d-%H%M%S)"
-docker build -f palmpal-ui/Dockerfile.cloudrun \
-  -t "${REGISTRY}/palmpal-backend:${TAG}" .
-docker push "${REGISTRY}/palmpal-backend:${TAG}"
+docker build -f src/api-service/Dockerfile \
+  -t "${REGISTRY}/api-service:${TAG}" src/api-service
+docker push "${REGISTRY}/api-service:${TAG}"
 
 sed \
-  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY|${REGISTRY}|g" \
+  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/rag-api:latest|${REGISTRY}/rag-api:latest|g" \
+  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/chromadb:latest|${REGISTRY}/chromadb:latest|g" \
+  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/api-service:latest|${REGISTRY}/api-service:${TAG}|g" \
+  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/frontend-app:latest|${REGISTRY}/frontend-app:latest|g" \
   -e "s|PROJECT_ID|${PROJECT_ID}|g" \
-  -e "s|${REGISTRY}/palmpal-backend:latest|${REGISTRY}/palmpal-backend:${TAG}|g" \
-  palmpal-rag/cloudrun-full-stack.yaml \
-  > palmpal-rag/cloudrun-full-stack.deploy.yaml
-gcloud run services replace palmpal-rag/cloudrun-full-stack.deploy.yaml \
+  src/rag-service/cloudrun-full-stack.yaml \
+  > src/rag-service/cloudrun-full-stack.deploy.yaml
+gcloud run services replace src/rag-service/cloudrun-full-stack.deploy.yaml \
   --region="$REGION" \
   --project="$PROJECT_ID"
 ```
@@ -338,28 +344,6 @@ https://palmpal-wfabokkqhq-uc.a.run.app/
 ![img.png](images/img.png)
 ![img_1.png](images/img_1.png)
 ---
-## Run the Cloud Run images locally
-
-The local Compose file builds the same API and seeded ChromaDB images used by
-the Cloud Run service. On Windows PowerShell, from this directory:
-
-```powershell
-gcloud auth application-default login
-$env:GCP_PROJECT = "your-google-cloud-project"
-$env:GOOGLE_APPLICATION_CREDENTIALS_HOST = Join-Path $env:APPDATA "gcloud\application_default_credentials.json"
-
-docker compose -f docker-compose-local.yaml up --build -d
-Invoke-RestMethod -Uri http://localhost:8080/health
-$body = @{ question = "How are palm trees propagated?" } | ConvertTo-Json
-Invoke-RestMethod -Uri http://localhost:8080/api/chat -Method Post -ContentType "application/json" -Body $body
-```
-
-The caller's Google account must be allowed to use Vertex AI in that project.
-To view API logs, run `docker compose -f docker-compose-local.yaml logs -f rag-api`.
-When finished, run `docker compose -f docker-compose-local.yaml down`.
-
----
-
 
 ## Pipeline components
 

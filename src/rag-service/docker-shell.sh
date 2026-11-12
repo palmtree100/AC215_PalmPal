@@ -16,7 +16,5 @@ export IMAGE_NAME="llm-rag-cli"
 
 # Rebuild image and Run all containers using docker compose run --rm
 # docker compose run --rm --build $IMAGE_NAME
-#docker compose -f C:/Users/musay/E115/PalmPal-milestone2-integration/palmpal-rag/docker-compose.yml up -d --build rag-api
-#docker compose -f C:/Users/musay/E115/PalmPal-milestone2-integration/palmpal-rag/docker-compose.yml run --rm --build "$IMAGE_NAME"
 docker compose up -d --build rag-api
 docker compose run --rm --build "$IMAGE_NAME"

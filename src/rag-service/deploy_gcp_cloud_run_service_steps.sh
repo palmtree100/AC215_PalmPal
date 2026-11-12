@@ -1,7 +1,7 @@
 # -------------------------------------------- deploy to gcp cloud run service ------------------------------------------
 
 # This deploys one Cloud Run service named "palmpal" with four containers:
-# ChromaDB, the RAG API, the PalmPal backend, and Streamlit. Only Streamlit
+# ChromaDB, the RAG API, the API gateway, and the Streamlit frontend. Only Streamlit
 # receives external requests. The other containers communicate over localhost.
 
 # If "palmpal" already exists, this updates it with a new revision. Other
@@ -55,37 +55,38 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" \
 
 # --- 4. Build and push all four uniquely tagged images: ---
 
-docker build -f palmpal-rag/Dockerfile.api \
-  -t "${REGISTRY}/rag-api:${TAG}" palmpal-rag
-docker build -f palmpal-rag/Dockerfile.chroma \
-  -t "${REGISTRY}/chromadb:${TAG}" palmpal-rag
-docker build -f palmpal-ui/Dockerfile.cloudrun \
-  -t "${REGISTRY}/palmpal-backend:${TAG}" .
-docker build -f palmpal-ui/Dockerfile \
-  -t "${REGISTRY}/palmpal-ui:${TAG}" palmpal-ui
+docker build -f src/rag-service/Dockerfile.api \
+  -t "${REGISTRY}/rag-api:${TAG}" src/rag-service
+docker build -f src/rag-service/Dockerfile.chroma \
+  -t "${REGISTRY}/chromadb:${TAG}" src/rag-service
+docker build -f src/api-service/Dockerfile \
+  -t "${REGISTRY}/api-service:${TAG}" src/api-service
+docker build -f src/frontend-app/Dockerfile \
+  -t "${REGISTRY}/frontend-app:${TAG}" src/frontend-app
 
 docker push "${REGISTRY}/rag-api:${TAG}"
 docker push "${REGISTRY}/chromadb:${TAG}"
-docker push "${REGISTRY}/palmpal-backend:${TAG}"
-docker push "${REGISTRY}/palmpal-ui:${TAG}"
+docker push "${REGISTRY}/api-service:${TAG}"
+docker push "${REGISTRY}/frontend-app:${TAG}"
 
-# The backend image includes selected_model/model.pt and selected_model/metrics.json.
-# The ChromaDB image includes the current docker-volumes/chromadb snapshot.
+# The API image build context is src/api-service; include model assets there
+# (or provide another runtime source) before deploying vision inference.
+# The ChromaDB image includes the current src/rag-service/docker-volumes/chromadb snapshot.
 
 # --- 5. Render a deploy manifest with the new image tags: ---
 
 sed \
   -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/rag-api:latest|${REGISTRY}/rag-api:${TAG}|g" \
   -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/chromadb:latest|${REGISTRY}/chromadb:${TAG}|g" \
-  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/palmpal-backend:latest|${REGISTRY}/palmpal-backend:${TAG}|g" \
-  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/palmpal-ui:latest|${REGISTRY}/palmpal-ui:${TAG}|g" \
+  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/api-service:latest|${REGISTRY}/api-service:${TAG}|g" \
+  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/frontend-app:latest|${REGISTRY}/frontend-app:${TAG}|g" \
   -e "s|value: PROJECT_ID|value: ${PROJECT_ID}|g" \
-  palmpal-rag/cloudrun-full-stack.yaml \
-  > palmpal-rag/cloudrun-full-stack.deploy.yaml
+  src/rag-service/cloudrun-full-stack.yaml \
+  > src/rag-service/cloudrun-full-stack.deploy.yaml
 
 # --- 6. Deploy the service and retrieve its URL: ---
 
-gcloud run services replace palmpal-rag/cloudrun-full-stack.deploy.yaml \
+gcloud run services replace src/rag-service/cloudrun-full-stack.deploy.yaml \
   --region="$REGION" \
   --project="$PROJECT_ID"
 

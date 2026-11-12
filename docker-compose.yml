@@ -88,7 +88,7 @@ services:
     build:
       context: ./src/rag-service
       dockerfile: Dockerfile
-    container_name: palmpal-rag-api
+    container_name: rag-service-api
     command: python -m uvicorn api:app --host 0.0.0.0 --port 8001
     env_file:
       - .env
@@ -109,7 +109,7 @@ services:
     build:
       context: ./src/rag-service
       dockerfile: Dockerfile
-    container_name: palmpal-rag-cli
+    container_name: rag-service-cli
     # Batch/interactive CLI — NOT started by `docker compose up`; invoked via `docker compose run`.
     profiles: ["pipeline"]
     env_file:

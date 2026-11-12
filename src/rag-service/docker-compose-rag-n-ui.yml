@@ -9,7 +9,7 @@ services:
         container_name: llm-rag-cli
         volumes:
             - ../../secrets:/secrets
-            - ../palmpal-rag:/app
+            - .:/app
         environment:
             GOOGLE_APPLICATION_CREDENTIALS: $GOOGLE_APPLICATION_CREDENTIALS
             GCP_PROJECT: $GCP_PROJECT

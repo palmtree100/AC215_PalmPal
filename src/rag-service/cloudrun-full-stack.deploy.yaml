@@ -6,7 +6,7 @@ spec:
   template:
     metadata:
       annotations:
-        run.googleapis.com/container-dependencies: '{"rag-api":["chromadb"],"backend":["rag-api"],"ui":["backend"]}'
+        run.googleapis.com/container-dependencies: '{"rag-api":["chromadb"],"api-service":["rag-api"],"frontend-app":["api-service"]}'
     spec:
       containers:
         - name: rag-api
@@ -42,26 +42,29 @@ spec:
             periodSeconds: 2
             timeoutSeconds: 1
             failureThreshold: 60
-        - name: backend
-          image: us-central1-docker.pkg.dev/palmpal-514210/palmpal/palmpal-backend:20261112-171356
+        - name: api-service
+          image: us-central1-docker.pkg.dev/palmpal-514210/palmpal/api-service:20261112-171356
+          ports:
+            - name: http1
+              containerPort: 8000
           env:
             - name: RAG_API_URL
               value: http://127.0.0.1:8080/api/chat
           startupProbe:
             httpGet:
               path: /health
-              port: 8005
+              port: 8000
             periodSeconds: 5
             timeoutSeconds: 2
             failureThreshold: 12
-        - name: ui
-          image: us-central1-docker.pkg.dev/palmpal-514210/palmpal/palmpal-ui:20261112-171356
+        - name: frontend-app
+          image: us-central1-docker.pkg.dev/palmpal-514210/palmpal/frontend-app:20261112-171356
           ports:
             - name: http1
               containerPort: 8501
           env:
             - name: PALMPAL_API_URL
-              value: http://127.0.0.1:8005
+              value: http://127.0.0.1:8000
           startupProbe:
             tcpSocket:
               port: 8501

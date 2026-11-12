@@ -6,7 +6,7 @@ services:
       dockerfile: Dockerfile.chroma
 
   rag-api:
-    image: palmpal-rag-api:local
+    image: rag-api:local
     build:
       context: .
       dockerfile: Dockerfile.api

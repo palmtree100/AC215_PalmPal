@@ -1,0 +1,1 @@
+vertex_ft_efficientnet_b0_uf4_n400_v2
