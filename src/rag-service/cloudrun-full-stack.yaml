@@ -1,0 +1,70 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: palmpal
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/container-dependencies: '{"rag-api":["chromadb"],"backend":["rag-api"],"ui":["backend"]}'
+    spec:
+      containers:
+        - name: rag-api
+          image: REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/rag-api:latest
+          env:
+            - name: GCP_PROJECT
+              value: PROJECT_ID
+            - name: GCP_LOCATION
+              value: global
+            - name: CHROMADB_HOST
+              value: 127.0.0.1
+            - name: CHROMADB_PORT
+              value: "8000"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 12
+        - name: chromadb
+          image: REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/chromadb:latest
+          env:
+            - name: IS_PERSISTENT
+              value: "TRUE"
+            - name: PERSIST_DIRECTORY
+              value: /data
+            - name: ANONYMIZED_TELEMETRY
+              value: "FALSE"
+          startupProbe:
+            tcpSocket:
+              port: 8000
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 60
+        - name: backend
+          image: REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/palmpal-backend:latest
+          env:
+            - name: RAG_API_URL
+              value: http://127.0.0.1:8080/api/chat
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8005
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 12
+        - name: ui
+          image: REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/palmpal-ui:latest
+          ports:
+            - name: http1
+              containerPort: 8501
+          env:
+            - name: PALMPAL_API_URL
+              value: http://127.0.0.1:8005
+          startupProbe:
+            tcpSocket:
+              port: 8501
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 12

@@ -1,0 +1,47 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: palmpal-rag
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/container-dependencies: '{"rag-api":["chromadb"]}'
+    spec:
+      containers:
+        - name: rag-api
+          image: REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/rag-api:latest
+          ports:
+            - name: http1
+              containerPort: 8080
+          env:
+            - name: GCP_PROJECT
+              value: PROJECT_ID
+            - name: GCP_LOCATION
+              value: global
+            - name: CHROMADB_HOST
+              value: 127.0.0.1
+            - name: CHROMADB_PORT
+              value: "8000"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 12
+        - name: chromadb
+          image: REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/chromadb:latest
+          env:
+            - name: IS_PERSISTENT
+              value: "TRUE"
+            - name: PERSIST_DIRECTORY
+              value: /data
+            - name: ANONYMIZED_TELEMETRY
+              value: "FALSE"
+          startupProbe:
+            tcpSocket:
+              port: 8000
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 60

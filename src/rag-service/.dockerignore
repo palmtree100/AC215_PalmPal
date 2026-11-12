@@ -1,8 +1,10 @@
-.venv/
-__pycache__/
+.venv
+**/.venv
+__pycache__
+**/__pycache__
 *.py[cod]
-.pytest_cache/
-.DS_Store
-docker-volumes/
+inputs_palm_info/
+inputs_palm_images/
+--inputs_palm_info/
 outputs_palm_info/
-outputs_palm_info_univ/
+outputs_palm_images/

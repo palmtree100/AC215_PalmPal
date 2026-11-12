@@ -1,0 +1,27 @@
+services:
+  chromadb:
+    image: palmpal-chroma:local
+    build:
+      context: .
+      dockerfile: Dockerfile.chroma
+
+  rag-api:
+    image: palmpal-rag-api:local
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    depends_on:
+      - chromadb
+    environment:
+      GCP_PROJECT: ${GCP_PROJECT:?Set GCP_PROJECT before starting}
+      GCP_LOCATION: ${GCP_LOCATION:-global}
+      CHROMADB_HOST: chromadb
+      CHROMADB_PORT: "8000"
+      GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/adc.json
+    volumes:
+      - type: bind
+        source: "${GOOGLE_APPLICATION_CREDENTIALS_HOST:?Run gcloud auth application-default login first}"
+        target: /var/secrets/google/adc.json
+        read_only: true
+    ports:
+      - "8080:8080"

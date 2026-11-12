@@ -21,8 +21,10 @@ from semantic_splitter import SemanticChunker
 # import agent_tools
 
 # Setup
-GCP_PROJECT = os.environ["GCP_PROJECT"]
-GCP_LOCATION = "global"
+GCP_PROJECT = os.getenv("GCP_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")
+if not GCP_PROJECT:
+    raise RuntimeError("GCP_PROJECT must be configured.")
+GCP_LOCATION = os.getenv("GCP_LOCATION", "global")
 EMBEDDING_MODEL = "gemini-embedding-001"
 EMBEDDING_DIMENSION = 256
 GENERATIVE_MODEL = "gemini-3.1-flash-lite"
@@ -30,8 +32,8 @@ GENERATIVE_MODEL = "gemini-3.1-flash-lite"
 # OUTPUT_FOLDER = "outputs"
 INPUT_FOLDER = "inputs_palm_info"
 OUTPUT_FOLDER = "outputs_palm_info"
-CHROMADB_HOST = "llm-rag-chromadb"
-CHROMADB_PORT = 8000
+CHROMADB_HOST = os.getenv("CHROMADB_HOST", "llm-rag-chromadb")
+CHROMADB_PORT = int(os.getenv("CHROMADB_PORT", "8000"))
 
 #############################################################################
 #                       Initialize the LLM Client                           #
@@ -117,8 +119,7 @@ def load_text_embeddings(df, collection, batch_size=500):
         lambda x: hashlib.sha256(x.encode()).hexdigest()[:16])
     df["id"] = hashed_books + "-" + df["id"]
 
-    # Write "source" too — chat_a builds its citation list from metadata["source"].
-    metadata = {"book": df["book"].iloc[0], "source": df["book"].iloc[0]}
+    metadata = {"book": df["book"].iloc[0]}
 
     # Process data in batches
     total_inserted = 0
