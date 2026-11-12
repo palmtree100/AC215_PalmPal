@@ -46,6 +46,7 @@ with per-container dependencies managed by **`uv`**.
 | **ML workflow** | local `run-pipeline.sh` | **Vertex AI Pipeline**: preprocess → train → evaluate → report, each step a container in Artifact Registry |
 | **Benchmark** | one baseline | **architecture × fine-tuning depth × data scaling** ([Results](#ms3-benchmark-results)) |
 | **Evaluation** | inside training | standalone **`evaluate.py`** (rebuilds the model from `model.pt` alone) + a quality gate in the pipeline |
+| **Deployment** | local | gcp cloud run service PalmPal (UI + vision model api + rag api + chromadb): https://palmpal-wfabokkqhq-uc.a.run.app/ <br/> with local try as well|
 
 ### MS3 objectives
 1. **Advanced training workflows: experiment tracking + serverless training** — every run logged to
@@ -228,7 +229,136 @@ gcloud run deploy <SERVICE> \
 **Live service:** `<SERVICE URL>` · project `<PROJECT>` · region `<REGION>` · logs: Cloud Console →
 Logging → Logs Explorer, filtered to the Cloud Run service.
 
+--- 
+## Deploy the complete minimal PalmPal stack to Cloud Run
+
+For the current UI/backend setup, `cloudrun-full-stack.deploy.yaml` runs all four
+containers in one Cloud Run service:  
+UI (Streamlit)  
+Vision model (PyTorch) API 
+RAG API,  
+ChromaDB,  
+The containers communicate over `127.0.0.1`; only
+Streamlit is exposed to Cloud Run ingress. They scale and deploy together.
+
+From the repository root in a terminal window, set your project and region, enable the
+required APIs, create an Artifact Registry repository once, and authenticate
+Docker:
+
+```bash
+PROJECT_ID="palmpal-514210"
+REGION="us-central1"
+REPOSITORY="palmpal"
+REGISTRY="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}"
+
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com aiplatform.googleapis.com \
+  --project="$PROJECT_ID"
+gcloud artifacts repositories create "$REPOSITORY" \
+  --repository-format=docker \
+  --location="$REGION" \
+  --project="$PROJECT_ID"
+gcloud auth configure-docker "${REGION}-docker.pkg.dev"
+```
+
+Build and push the four images:
+
+```bash
+docker build -f palmpal-rag/Dockerfile.api \
+  -t "${REGISTRY}/rag-api:latest" palmpal-rag
+docker build -f palmpal-rag/Dockerfile.chroma \
+  -t "${REGISTRY}/chromadb:latest" palmpal-rag
+docker build -f palmpal-ui/Dockerfile.cloudrun \
+  -t "${REGISTRY}/palmpal-backend:latest" .
+docker build -f palmpal-ui/Dockerfile \
+  -t "${REGISTRY}/palmpal-ui:latest" palmpal-ui
+
+docker push "${REGISTRY}/rag-api:latest"
+docker push "${REGISTRY}/chromadb:latest"
+docker push "${REGISTRY}/palmpal-backend:latest"
+docker push "${REGISTRY}/palmpal-ui:latest"
+```
+
+In `palmpal-rag/cloudrun-full-stack.yaml`, replace each image placeholder with
+its full Artifact Registry image URI and replace `PROJECT_ID` with your
+project ID. Grant the default Cloud Run runtime service account
+`roles/aiplatform.user` (use your configured runtime service account instead
+if you have one), then deploy from the repository root:
+
+```bash
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+RUNTIME_SERVICE_ACCOUNT="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:${RUNTIME_SERVICE_ACCOUNT}" \
+  --role=roles/aiplatform.user
+
+gcloud run services replace palmpal-rag/cloudrun-full-stack.yaml \
+  --region="$REGION" \
+  --project="$PROJECT_ID"
+```
+
+To make the Streamlit UI publicly accessible, grant the service's ingress
+permission to all users (omit this if it should remain IAM-authenticated):
+
+```bash
+gcloud run services add-iam-policy-binding palmpal \
+  --region="$REGION" \
+  --project="$PROJECT_ID" \
+  --member=allUsers \
+  --role=roles/run.invoker
+```
+
+The Cloud Run backend image copies `selected_model/model.pt` and
+`selected_model/metrics.json` into the image and serves the PyTorch/timm model.
+Rebuild and push that backend image after changing the selected model, then
+redeploy the Cloud Run service with the updated backend image URI.
+
+To publish a new selected model without rebuilding the other images, from the
+repository root run:
+
+```bash
+TAG="$(date -u +%Y%m%d-%H%M%S)"
+docker build -f palmpal-ui/Dockerfile.cloudrun \
+  -t "${REGISTRY}/palmpal-backend:${TAG}" .
+docker push "${REGISTRY}/palmpal-backend:${TAG}"
+
+sed \
+  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY|${REGISTRY}|g" \
+  -e "s|PROJECT_ID|${PROJECT_ID}|g" \
+  -e "s|${REGISTRY}/palmpal-backend:latest|${REGISTRY}/palmpal-backend:${TAG}|g" \
+  palmpal-rag/cloudrun-full-stack.yaml \
+  > palmpal-rag/cloudrun-full-stack.deploy.yaml
+gcloud run services replace palmpal-rag/cloudrun-full-stack.deploy.yaml \
+  --region="$REGION" \
+  --project="$PROJECT_ID"
+```
+### Test UI and API
+https://palmpal-wfabokkqhq-uc.a.run.app/
+
+![img.png](images/img.png)
+![img_1.png](images/img_1.png)
 ---
+## Run the Cloud Run images locally
+
+The local Compose file builds the same API and seeded ChromaDB images used by
+the Cloud Run service. On Windows PowerShell, from this directory:
+
+```powershell
+gcloud auth application-default login
+$env:GCP_PROJECT = "your-google-cloud-project"
+$env:GOOGLE_APPLICATION_CREDENTIALS_HOST = Join-Path $env:APPDATA "gcloud\application_default_credentials.json"
+
+docker compose -f docker-compose-local.yaml up --build -d
+Invoke-RestMethod -Uri http://localhost:8080/health
+$body = @{ question = "How are palm trees propagated?" } | ConvertTo-Json
+Invoke-RestMethod -Uri http://localhost:8080/api/chat -Method Post -ContentType "application/json" -Body $body
+```
+
+The caller's Google account must be allowed to use Vertex AI in that project.
+To view API logs, run `docker compose -f docker-compose-local.yaml logs -f rag-api`.
+When finished, run `docker compose -f docker-compose-local.yaml down`.
+
+---
+
 
 ## Pipeline components
 
