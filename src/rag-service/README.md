@@ -82,11 +82,17 @@ The API is available at `http://localhost:8001/api/chat` and accepts a JSON
 body containing a `question`. The UI backend can reach it at
 `http://rag-api:8001/api/chat` on the shared `llm-rag-network`.
 
-## Deploy the minimal complete PalmPal stack to Cloud Run
+--- 
+## Deploy the complete minimal PalmPal stack to Cloud Run
 
-For the current UI/backend setup, `cloudrun-full-stack.yaml` runs all four
-containers in one Cloud Run service: ChromaDB, the RAG API, the PalmPal
-backend, and Streamlit. The containers communicate over `127.0.0.1`; only
+For the current UI/backend setup, `cloudrun-full-stack.deploy.yaml` runs all four
+containers in one Cloud Run service:  
+* UI     
+* Vision model API   
+* RAG API   
+* ChromaDB   
+
+The containers communicate over `127.0.0.1`; only
 Streamlit is exposed to Cloud Run ingress. They scale and deploy together.
 
 The deployment steps are also available in
@@ -128,63 +134,19 @@ docker push "${REGISTRY}/chromadb:latest"
 docker push "${REGISTRY}/api-service:latest"
 docker push "${REGISTRY}/frontend-app:latest"
 ```
+To complete the whole deployment, you can follow [`src/rag-service/deploy_gcp_cloud_run_service_steps.sh`](src/rag-service/deploy_gcp_cloud_run_service_steps.sh)   
 
-In `src/rag-service/cloudrun-full-stack.yaml`, replace each image placeholder with
-its full Artifact Registry image URI and replace `PROJECT_ID` with your
-project ID. Grant the default Cloud Run runtime service account
-`roles/aiplatform.user` (use your configured runtime service account instead
-if you have one), then deploy from the repository root:
+### Test UI and API
+https://palmpal-wfabokkqhq-uc.a.run.app/
 
-```bash
-PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
-RUNTIME_SERVICE_ACCOUNT="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
-gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-  --member="serviceAccount:${RUNTIME_SERVICE_ACCOUNT}" \
-  --role=roles/aiplatform.user
+![img.png](../../images/img.png)
+![img_1.png](../../images/img_1.png)
+---
+### Cloud Run service monitoring  
 
-gcloud run services replace src/rag-service/cloudrun-full-stack.yaml \
-  --region="$REGION" \
-  --project="$PROJECT_ID"
-```
+![img_2.png](../../images/img_2.png)
 
-To make the Streamlit UI publicly accessible, grant the service's ingress
-permission to all users (omit this if it should remain IAM-authenticated):
-
-```bash
-gcloud run services add-iam-policy-binding palmpal \
-  --region="$REGION" \
-  --project="$PROJECT_ID" \
-  --member=allUsers \
-  --role=roles/run.invoker
-```
-
-The `api-service` image serves vision inference and proxies chat requests to
-`rag-api`. Its model files must be available at the configured `MODEL_DIR`
-inside the container; the current Dockerfile only copies files from
-`src/api-service`.
-
-To redeploy the API service without rebuilding the other images, from the
-repository root run. Ensure any changed model files are included in its build
-context first:
-
-```bash
-TAG="$(date -u +%Y%m%d-%H%M%S)"
-docker build -f src/api-service/Dockerfile \
-  -t "${REGISTRY}/api-service:${TAG}" src/api-service
-docker push "${REGISTRY}/api-service:${TAG}"
-
-sed \
-  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/rag-api:latest|${REGISTRY}/rag-api:latest|g" \
-  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/chromadb:latest|${REGISTRY}/chromadb:latest|g" \
-  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/api-service:latest|${REGISTRY}/api-service:${TAG}|g" \
-  -e "s|REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/frontend-app:latest|${REGISTRY}/frontend-app:latest|g" \
-  -e "s|PROJECT_ID|${PROJECT_ID}|g" \
-  src/rag-service/cloudrun-full-stack.yaml \
-  > src/rag-service/cloudrun-full-stack.deploy.yaml
-gcloud run services replace src/rag-service/cloudrun-full-stack.deploy.yaml \
-  --region="$REGION" \
-  --project="$PROJECT_ID"
-```
+----
 
 ## Text RAG flow
 
