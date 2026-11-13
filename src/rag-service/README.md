@@ -139,12 +139,12 @@ To complete the whole deployment, you can follow [`src/rag-service/deploy_gcp_cl
 ### Test UI and API
 https://palmpal-wfabokkqhq-uc.a.run.app/
 
-![img.png](../../images/img.png)
-![img_1.png](../../images/img_1.png)
+![Deployed app: identify a palm](../../docs/ms3/screenshots/deployed_app_identify.png)
+![Deployed app: ask PalmPal](../../docs/ms3/screenshots/deployed_app_chat.png)
 ---
 ### Cloud Run service monitoring  
 
-![img_2.png](../../images/img_2.png)
+![Cloud Run service metrics](../../docs/ms3/screenshots/cloud_run_metrics.png)
 
 ----
 
