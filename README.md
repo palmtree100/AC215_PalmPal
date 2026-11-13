@@ -179,7 +179,8 @@ The **api-service** (FastAPI, [`src/api-service/backend.py`](src/api-service/bac
 model. Full details (request formats, error codes, verified results): [`src/api-service/API_DOCUMENTATION.md`](src/api-service/API_DOCUMENTATION.md).
 
 - **Local:** `docker compose up`, then `http://localhost:8000` — interactive docs at `http://localhost:8000/docs`
-- **Deployed:** see [Deployment](#deployment-cloud-run)
+- **Deployed:** the app at https://palmpal-wfabokkqhq-uc.a.run.app/ — only the Streamlit UI is public; it
+  calls this API inside the same Cloud Run service (see [Deployment](#deployment-cloud-run))
 
 | Method | Endpoint | Does |
 |---|---|---|
@@ -205,31 +206,21 @@ Tests: `src/api-service/tests/` (pytest). Request logging / monitoring: [`src/ap
 
 ## Deployment (Cloud Run)
 
-**What is deployed:** the **api-service** container ([`src/api-service/Dockerfile`](src/api-service/Dockerfile)),
-which serves the API above on port **8000**. It needs:
-- `MODEL_DIR` — a folder **inside the container** holding the vision model (`model.keras` + `metrics.json`).
-  Locally, docker compose mounts `./models` into the container; Cloud Run has no such mount, so the model
-  must be built into the image or downloaded from Cloud Storage at startup.
-- `RAG_API_URL` — the URL of the deployed rag-api (otherwise `/api/chat` returns 503).
+**Live app:** https://palmpal-wfabokkqhq-uc.a.run.app/ · project `palmpal-514210` · region `us-central1` ·
+service `palmpal`
 
-**Deploy / redeploy** (standard Cloud Run flow; values in `<...>` are the live deployment's — to be filled
-in by the teammate who deployed it):
-```bash
-# build for Google's machines (linux/amd64) and push to Artifact Registry
-docker buildx build --platform linux/amd64 \
-  -t <REGION>-docker.pkg.dev/<PROJECT>/<REPO>/api-service:<TAG> --push src/api-service
+One Cloud Run service runs four containers that start together and talk to each other over `127.0.0.1`:
+**frontend-app** (Streamlit — the only public port), **api-service** (vision model + chat proxy),
+**rag-api** and **ChromaDB**. Config: [`src/rag-service/cloudrun-full-stack.yaml`](src/rag-service/cloudrun-full-stack.yaml);
+build / deploy / redeploy steps: [below](#deploy-the-complete-minimal-palmpal-stack-to-cloud-run) and
+[`src/rag-service/deploy_gcp_cloud_run_service_steps.sh`](src/rag-service/deploy_gcp_cloud_run_service_steps.sh).
+Logs and monitoring: [`src/api-service/MONITORING.md`](src/api-service/MONITORING.md) (Cloud Logging) and the
+[Cloud Run metrics screenshot](#cloud-run-service-monitoring).
 
-# deploy (re-running these two commands redeploys: Cloud Run creates a new revision)
-gcloud run deploy <SERVICE> \
-  --image <REGION>-docker.pkg.dev/<PROJECT>/<REPO>/api-service:<TAG> \
-  --region <REGION> --port 8000 --memory 2Gi \
-  --set-env-vars MODEL_DIR=<MODEL_DIR>,RAG_API_URL=<RAG_API_URL> \
-  --allow-unauthenticated        # public access; or grant the teaching staff the Cloud Run Invoker role
-```
-**Live service:** `<SERVICE URL>` · project `<PROJECT>` · region `<REGION>` · logs: Cloud Console →
-Logging → Logs Explorer, filtered to the Cloud Run service.
+> The api-service image needs the vision model **inside it** at `MODEL_DIR`. Model files are gitignored and
+> the Dockerfile doesn't download them, so they must be in `src/api-service/` when the image is built.
 
---- 
+
 ## Deploy the complete minimal PalmPal stack to Cloud Run
 
 For the current UI/backend setup, `cloudrun-full-stack.deploy.yaml` runs all four
