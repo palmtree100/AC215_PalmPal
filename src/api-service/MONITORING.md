@@ -152,7 +152,8 @@ Cloud verification steps:
 5. Send requests to the deployed API.
 6. Verify request status, latency, and request ID entries.
 
-Status: Cloud Logging verification pending deployment.
+Status: Cloud Logging verified on the deployed Cloud Run service (November 12, 2026) — see
+[Production Monitoring — Google Cloud Run](#production-monitoring--google-cloud-run) below.
 
 ## 7. Monitoring Limitations
 

@@ -10,3 +10,4 @@
 | `deployed_app_identify.png` | The deployed app on Cloud Run (`palmpal-wfabokkqhq-uc.a.run.app`) identifying an uploaded palm |
 | `deployed_app_chat.png` | The deployed app answering a question through the RAG chatbot ("Ask PalmPal") |
 | `cloud_run_metrics.png` | Cloud Run → `palmpal` → Observability: request count and latency (monitoring) |
+| `deployed_curl.png` | `curl -i https://palmpal-wfabokkqhq-uc.a.run.app/_stcore/health` → `HTTP/2 200`, body `ok`: the deployed Cloud Run service answering a request (Streamlit's health check — the only public container; the identify/chat screenshots above show real predictions through it) |

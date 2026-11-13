@@ -54,16 +54,24 @@ with per-container dependencies managed by **`uv`**.
    ([`src/model-training/vertex/`](src/model-training/vertex/README.md)), including the full 11-run
    [benchmark](#ms3-benchmark-results); the same configuration trained on a Mac, as a Vertex job and in
    the Vertex pipeline gives macro-F1 0.5327 / 0.5326 / 0.5326.
-2. **Serverless deployment**
+2. **Serverless deployment** — the full app runs on **Cloud Run** at https://palmpal-wfabokkqhq-uc.a.run.app/
+   (project `palmpal-514210`): one service, four containers (Streamlit UI, api-service, rag-api, ChromaDB).
+   Config and deploy/redeploy steps: [Deployment](#deployment-cloud-run).
 3. **ML workflow: Vertex AI pipeline** — [`src/ml-workflow/`](src/ml-workflow/README.md):
    preprocess → train → evaluate → report-metrics, each step a container in Artifact Registry; the final
    run `vertex-pipeline-efficientnet-b0-n400-v2` succeeded, and its preprocess step rebuilt dataset v2
    identically from the raw photos.
-4. **Production monitoring**
-5. **Working API + tests**
+4. **Production monitoring** — **Cloud Logging** on the deployed service (request status codes, latency,
+   application output, container start-up/health checks) plus the Cloud Run metrics dashboard; what is
+   monitored and how to open the logs (Logs Explorer queries): [`src/api-service/MONITORING.md`](src/api-service/MONITORING.md).
+5. **Working API + tests** — FastAPI endpoints for identification (`/api/identify`) and chat (`/api/chat`),
+   documented with input/output formats and example requests in
+   [`src/api-service/API_DOCUMENTATION.md`](src/api-service/API_DOCUMENTATION.md) and the [API](#api)
+   section; tests in [`src/api-service/tests/`](src/api-service/tests/) (3/3 passing).
 
-**Evidence screenshots** are in [`docs/ms3/screenshots/`](docs/ms3/screenshots/): the Vertex AI custom job,
-its W&B run, the pipeline graph and its metrics, and the W&B benchmark view.
+**Evidence screenshots** are in [`docs/ms3/screenshots/`](docs/ms3/screenshots/README.md): the Vertex AI
+custom jobs, a W&B training run, the pipeline graph and its metrics, the W&B benchmark view, and the
+deployed service (a `curl` request, the app identifying a palm and answering a question, Cloud Run metrics).
 
 ### Reproduce the MS3 work
 ```bash
