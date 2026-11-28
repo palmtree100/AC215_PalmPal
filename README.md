@@ -54,16 +54,24 @@ with per-container dependencies managed by **`uv`**.
    ([`src/model-training/vertex/`](src/model-training/vertex/README.md)), including the full 11-run
    [benchmark](#ms3-benchmark-results); the same configuration trained on a Mac, as a Vertex job and in
    the Vertex pipeline gives macro-F1 0.5327 / 0.5326 / 0.5326.
-2. **Serverless deployment**
+2. **Serverless deployment** — the full app runs on **Cloud Run** at https://palmpal-wfabokkqhq-uc.a.run.app/
+   (project `palmpal-514210`): one service, four containers (Streamlit UI, api-service, rag-api, ChromaDB).
+   Config and deploy/redeploy steps: [Deployment](#deployment-cloud-run).
 3. **ML workflow: Vertex AI pipeline** — [`src/ml-workflow/`](src/ml-workflow/README.md):
    preprocess → train → evaluate → report-metrics, each step a container in Artifact Registry; the final
    run `vertex-pipeline-efficientnet-b0-n400-v2` succeeded, and its preprocess step rebuilt dataset v2
    identically from the raw photos.
-4. **Production monitoring**
-5. **Working API + tests**
+4. **Production monitoring** — **Cloud Logging** on the deployed service (request status codes, latency,
+   application output, container start-up/health checks) plus the Cloud Run metrics dashboard; what is
+   monitored and how to open the logs (Logs Explorer queries): [`src/api-service/MONITORING.md`](src/api-service/MONITORING.md).
+5. **Working API + tests** — FastAPI endpoints for identification (`/api/identify`) and chat (`/api/chat`),
+   documented with input/output formats and example requests in
+   [`src/api-service/API_DOCUMENTATION.md`](src/api-service/API_DOCUMENTATION.md) and the [API](#api)
+   section; tests in [`src/api-service/tests/`](src/api-service/tests/) (3/3 passing).
 
-**Evidence screenshots** are in [`docs/ms3/screenshots/`](docs/ms3/screenshots/): the Vertex AI custom job,
-its W&B run, the pipeline graph and its metrics, and the W&B benchmark view.
+**Evidence screenshots** are in [`docs/ms3/screenshots/`](docs/ms3/screenshots/README.md): the Vertex AI
+custom jobs, a W&B training run, the pipeline graph and its metrics, the W&B benchmark view, and the
+deployed service (a `curl` request, the app identifying a palm and answering a question, Cloud Run metrics).
 
 ### Reproduce the MS3 work
 ```bash
@@ -179,7 +187,8 @@ The **api-service** (FastAPI, [`src/api-service/backend.py`](src/api-service/bac
 model. Full details (request formats, error codes, verified results): [`src/api-service/API_DOCUMENTATION.md`](src/api-service/API_DOCUMENTATION.md).
 
 - **Local:** `docker compose up`, then `http://localhost:8000` — interactive docs at `http://localhost:8000/docs`
-- **Deployed:** see [Deployment](#deployment-cloud-run)
+- **Deployed:** the app at https://palmpal-wfabokkqhq-uc.a.run.app/ — only the Streamlit UI is public; it
+  calls this API inside the same Cloud Run service (see [Deployment](#deployment-cloud-run))
 
 | Method | Endpoint | Does |
 |---|---|---|
@@ -205,31 +214,21 @@ Tests: `src/api-service/tests/` (pytest). Request logging / monitoring: [`src/ap
 
 ## Deployment (Cloud Run)
 
-**What is deployed:** the **api-service** container ([`src/api-service/Dockerfile`](src/api-service/Dockerfile)),
-which serves the API above on port **8000**. It needs:
-- `MODEL_DIR` — a folder **inside the container** holding the vision model (`model.keras` + `metrics.json`).
-  Locally, docker compose mounts `./models` into the container; Cloud Run has no such mount, so the model
-  must be built into the image or downloaded from Cloud Storage at startup.
-- `RAG_API_URL` — the URL of the deployed rag-api (otherwise `/api/chat` returns 503).
+**Live app:** https://palmpal-wfabokkqhq-uc.a.run.app/ · project `palmpal-514210` · region `us-central1` ·
+service `palmpal`
 
-**Deploy / redeploy** (standard Cloud Run flow; values in `<...>` are the live deployment's — to be filled
-in by the teammate who deployed it):
-```bash
-# build for Google's machines (linux/amd64) and push to Artifact Registry
-docker buildx build --platform linux/amd64 \
-  -t <REGION>-docker.pkg.dev/<PROJECT>/<REPO>/api-service:<TAG> --push src/api-service
+One Cloud Run service runs four containers that start together and talk to each other over `127.0.0.1`:
+**frontend-app** (Streamlit — the only public port), **api-service** (vision model + chat proxy),
+**rag-api** and **ChromaDB**. Config: [`src/rag-service/cloudrun-full-stack.yaml`](src/rag-service/cloudrun-full-stack.yaml);
+build / deploy / redeploy steps: [below](#deploy-the-complete-minimal-palmpal-stack-to-cloud-run) and
+[`src/rag-service/deploy_gcp_cloud_run_service_steps.sh`](src/rag-service/deploy_gcp_cloud_run_service_steps.sh).
+Logs and monitoring: [`src/api-service/MONITORING.md`](src/api-service/MONITORING.md) (Cloud Logging) and the
+[Cloud Run metrics screenshot](#cloud-run-service-monitoring).
 
-# deploy (re-running these two commands redeploys: Cloud Run creates a new revision)
-gcloud run deploy <SERVICE> \
-  --image <REGION>-docker.pkg.dev/<PROJECT>/<REPO>/api-service:<TAG> \
-  --region <REGION> --port 8000 --memory 2Gi \
-  --set-env-vars MODEL_DIR=<MODEL_DIR>,RAG_API_URL=<RAG_API_URL> \
-  --allow-unauthenticated        # public access; or grant the teaching staff the Cloud Run Invoker role
-```
-**Live service:** `<SERVICE URL>` · project `<PROJECT>` · region `<REGION>` · logs: Cloud Console →
-Logging → Logs Explorer, filtered to the Cloud Run service.
+> The api-service image needs the vision model **inside it** at `MODEL_DIR`. Model files are gitignored and
+> the Dockerfile doesn't download them, so they must be in `src/api-service/` when the image is built.
 
---- 
+
 ## Deploy the complete minimal PalmPal stack to Cloud Run
 
 For the current UI/backend setup, `cloudrun-full-stack.deploy.yaml` runs all four
@@ -340,9 +339,17 @@ gcloud run services replace src/rag-service/cloudrun-full-stack.deploy.yaml \
 ### Test UI and API
 https://palmpal-wfabokkqhq-uc.a.run.app/
 
-![img.png](images/img.png)
-![img_1.png](images/img_1.png)
+![Deployed app: identify a palm](docs/ms3/screenshots/deployed_app_identify.png)
+![Deployed app: ask PalmPal](docs/ms3/screenshots/deployed_app_chat.png)
 ---
+<<<<<<< HEAD
+=======
+### Cloud Run service monitoring  
+
+![Cloud Run service metrics](docs/ms3/screenshots/cloud_run_metrics.png)
+
+----
+>>>>>>> d0480cc36a54f3f73fb4320b145cba3d1e84f6d2
 
 ## Pipeline components
 
