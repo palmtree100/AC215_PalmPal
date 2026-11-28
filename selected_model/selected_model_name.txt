@@ -1,1 +1,2 @@
-vertex_ft_efficientnet_b0_uf4_n400_v2
+# vertex_ft_efficientnet_b0_uf4_n400_v2
+efficientnetb0_imagenet_n0_uf0/model.keras

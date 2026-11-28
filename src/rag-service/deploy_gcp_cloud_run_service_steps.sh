@@ -59,8 +59,10 @@ docker build -f src/rag-service/Dockerfile.api \
   -t "${REGISTRY}/rag-api:${TAG}" src/rag-service
 docker build -f src/rag-service/Dockerfile.chroma \
   -t "${REGISTRY}/chromadb:${TAG}" src/rag-service
-docker build -f src/api-service/Dockerfile \
-  -t "${REGISTRY}/api-service:${TAG}" src/api-service
+# docker build -f src/api-service/Dockerfile \
+#  -t "${REGISTRY}/api-service:${TAG}" src/api-service
+docker build -f src/api-service/Dockerfile.cloud_run \
+  -t "${REGISTRY}/api-service:${TAG}" .
 docker build -f src/frontend-app/Dockerfile \
   -t "${REGISTRY}/frontend-app:${TAG}" src/frontend-app
 
@@ -69,8 +71,7 @@ docker push "${REGISTRY}/chromadb:${TAG}"
 docker push "${REGISTRY}/api-service:${TAG}"
 docker push "${REGISTRY}/frontend-app:${TAG}"
 
-# The API image build context is src/api-service; include model assets there
-# (or provide another runtime source) before deploying vision inference.
+# The API image uses the repository-root context and includes the selected v2 model.
 # The ChromaDB image includes the current src/rag-service/docker-volumes/chromadb snapshot.
 
 # --- 5. Render a deploy manifest with the new image tags: ---

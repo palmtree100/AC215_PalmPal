@@ -1,0 +1,57 @@
+services:
+  chromadb:
+    image: rag-chromadb:local
+    build:
+      context: ./src/rag-service
+      dockerfile: Dockerfile.chroma
+    ports:
+      - "${CHROMA_PORT:-8000}:8000"
+
+  rag-api:
+    image: rag-api:local
+    build:
+      context: ./src/rag-service
+      dockerfile: Dockerfile.api
+    depends_on:
+      - chromadb
+    environment:
+      GCP_PROJECT: ${GCP_PROJECT:?Set GCP_PROJECT before starting}
+      GCP_LOCATION: ${GCP_LOCATION:-global}
+      CHROMADB_HOST: chromadb
+      CHROMADB_PORT: "8000"
+      GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/adc.json
+    volumes:
+      - type: bind
+        source: "${GOOGLE_APPLICATION_CREDENTIALS_HOST:?Set GOOGLE_APPLICATION_CREDENTIALS_HOST before starting}"
+        target: /var/secrets/google/adc.json
+        read_only: true
+    ports:
+      - "${RAG_PORT:-8080}:8080"
+
+  api-service:
+    image: api-service:local
+    build:
+      context: ./src/api-service
+      dockerfile: Dockerfile
+    depends_on:
+      - rag-api
+    environment:
+      RAG_API_URL: http://rag-api:8080/api/chat
+      # MODEL_DIR: /app/models/efficientnetb0_imagenet_n0_uf0
+      MODEL_DIR: /app/models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2
+    volumes:
+      - ./models:/app/models:ro
+    ports:
+      - "${BACKEND_PORT:-8005}:8000"
+
+  frontend-app:
+    image: frontend-app:local
+    build:
+      context: ./src/frontend-app
+      dockerfile: Dockerfile
+    depends_on:
+      - api-service
+    environment:
+      PALMPAL_API_URL: http://api-service:8000
+    ports:
+      - "${UI_PORT:-8501}:8501"
