@@ -112,6 +112,8 @@ outputs_palm_info_univ/
 .pytest_cache/
 .coverage
 htmlcov/
+coverage.xml
+src/api-service/coverage/
 .tox/
 .nox/
 

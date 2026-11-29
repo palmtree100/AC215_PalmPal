@@ -19,6 +19,15 @@ dependencies = [
     "timm>=1.0,<2",
 ]
 
+[project.optional-dependencies]
+# Test-only tools (not installed in the Docker image: `uv sync --frozen` skips extras).
+# Install locally/CI with: uv sync --extra test
+test = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "httpx>=0.27",  # required by fastapi.testclient
+]
+
 [tool.uv]
 package = false
 
@@ -30,3 +39,23 @@ explicit = true
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
 torchvision = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+# --strict-markers: a typo in a marker name is an error, not a silently ignored test.
+# -ra: print a one-line reason for every skipped/failed test at the end.
+addopts = "--strict-markers -ra"
+markers = [
+    "integration: several real components together (real PyTorch model, real HTTP); hermetic",
+    "system: end-to-end against a running server; skipped when none is running",
+]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", ".venv/*"]
+
+[tool.coverage.report]
+show_missing = true
+# Coverage floor (MS4 requires >= 50% for backend code): a run with --cov fails below it.
+fail_under = 50
