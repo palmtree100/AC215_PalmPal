@@ -1,0 +1,142 @@
+# PalmPal CI: lint -> build -> unit -> integration (+ coverage) -> system tests.
+# Runs on every push and pull request, on every branch (including milestone4).
+# Follows the pipeline from L21: Prep (lint) -> Cook (build) -> Taste (unit, then
+# integration, then end-to-end). Deployment (CD) is not part of this workflow.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:  # "Run workflow" button on the Actions tab
+
+# A newer push to the same branch cancels the older, still-running pipeline.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------- 1. Prep
+  lint:
+    name: Lint (Flake8)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Flake8 (settings in .flake8)
+        run: uvx flake8@7.3.0 src/api-service src/data-collector src/data-processor
+
+  # ------------------------------------------- Data pipeline services (light)
+  data-services:
+    name: Tests (${{ matrix.service }})
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [data-collector, data-processor]
+    defaults:
+      run:
+        working-directory: src/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Unit tests
+        run: uv run --frozen --extra test python -m pytest -v
+
+  # ------------------------------------------- API service (in its container)
+  api-service:
+    name: API service (build + unit + integration + system)
+    needs: lint
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: palmpal-api:${{ github.sha }}        # the production image
+      TEST_IMAGE: palmpal-api-test:${{ github.sha }}  # same image + test tools
+      COV_DIR: ${{ github.workspace }}/coverage
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---- 2. Cook: build once, then test that same build
+      - name: Build production image
+        run: docker build -t "$IMAGE" src/api-service
+
+      - name: Add test tools on top (pytest, pytest-cov, httpx)
+        run: |
+          docker build -t "$TEST_IMAGE" - <<EOF
+          FROM $IMAGE
+          RUN uv sync --frozen --extra test
+          EOF
+
+      # ---- 3. Taste: unit -> integration -> system (each runs only if the last passed)
+      - name: Unit tests
+        run: |
+          mkdir -p "$COV_DIR"
+          docker run --rm -v "$COV_DIR:/app/coverage" -e COVERAGE_FILE=/app/coverage/.coverage \
+            "$TEST_IMAGE" python -m pytest tests/unit -v --cov --cov-report=term
+
+      - name: Integration tests + combined coverage report (fails below 50%)
+        run: |
+          docker run --rm -v "$COV_DIR:/app/coverage" -e COVERAGE_FILE=/app/coverage/.coverage \
+            "$TEST_IMAGE" python -m pytest tests/integration -v \
+              --cov --cov-append --cov-report=term-missing \
+              --cov-report=xml:coverage/coverage.xml --cov-report=html:coverage/html
+
+      - name: Coverage summary on the run page
+        if: always()
+        run: |
+          echo "## API service test coverage" >> "$GITHUB_STEP_SUMMARY"
+          docker run --rm -v "$COV_DIR:/app/coverage" -e COVERAGE_FILE=/app/coverage/.coverage \
+            "$TEST_IMAGE" coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-service-coverage
+          path: coverage/
+          include-hidden-files: true
+
+      - name: "System tests: start containers"
+        run: |
+          docker network create palmpal-ci
+          # A tiny real PyTorch checkpoint (the production model is not in git)
+          docker run --rm -v "${{ github.workspace }}/ci-model:/out" "$TEST_IMAGE" \
+            python tests/tiny_model.py /out
+          # Stand-in for rag-service (the real one needs Vertex AI credentials)
+          docker run -d --name fake-rag --network palmpal-ci "$TEST_IMAGE" \
+            python tests/fake_rag_server.py --port 8001
+          # The production image, started exactly as it is deployed
+          docker run -d --name api --network palmpal-ci \
+            -v "${{ github.workspace }}/ci-model:/models/tiny:ro" \
+            -e MODEL_DIR=/models/tiny \
+            -e RAG_API_URL=http://fake-rag:8001/api/chat \
+            "$IMAGE"
+          for i in $(seq 1 60); do
+            if docker exec api python -c \
+                "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"; then
+              echo "API is up"; exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not become healthy"; exit 1
+
+      - name: System tests
+        run: |
+          docker run --rm --network palmpal-ci \
+            -e API_BASE_URL=http://api:8000 -e SYSTEM_TESTS_REQUIRED=1 \
+            "$TEST_IMAGE" python -m pytest tests/system -v
+
+      - name: Container logs
+        if: always()
+        run: |
+          echo "----- api"; docker logs api 2>&1 | tail -50 || true
+          echo "----- fake-rag"; docker logs fake-rag 2>&1 | tail -20 || true
+
+      - name: Clean up
+        if: always()
+        run: |
+          docker rm -f api fake-rag || true
+          docker network rm palmpal-ci || true
