@@ -6,7 +6,6 @@ import time
 import uuid
 
 
-
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
 from pydantic import BaseModel
 import requests
@@ -56,7 +55,6 @@ async def monitor_requests(request: Request, call_next):
         raise
 
 
-
 class ChatRequest(BaseModel):
     question: str
 
@@ -96,7 +94,6 @@ async def identify(file: UploadFile = File(...)):
             status_code=503,
             detail=str(exc)
         ) from exc
-
 
 
 @app.post("/api/chat")

@@ -6,12 +6,10 @@ Receives image bytes and returns a species prediction.
 """
 
 import io
-import json
 import os
 from functools import lru_cache
 from pathlib import Path
 
-import numpy as np
 from PIL import Image, UnidentifiedImageError
 
 
@@ -26,7 +24,6 @@ def load_vision_model():
     from torchvision import transforms
 
     # model_path = MODEL_DIR / "model.keras"
-    metrics_path = MODEL_DIR / "metrics.json"
     model_path = MODEL_DIR / "model.pt"
 
     if not model_path.is_file():

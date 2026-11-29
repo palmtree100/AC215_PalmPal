@@ -12,6 +12,7 @@ def test_health_endpoint():
     assert response.json()["status"] == "ok"
     assert "x-request-id" in response.headers
 
+
 def test_identify_missing_image():
     response = client.post(
         "/api/identify",
@@ -20,6 +21,7 @@ def test_identify_missing_image():
 
     assert response.status_code == 422
     assert "x-request-id" in response.headers
+
 
 def test_chat_missing_question():
     response = client.post(
