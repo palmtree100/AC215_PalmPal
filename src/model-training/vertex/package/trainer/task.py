@@ -29,7 +29,8 @@ def copy_from_gcs(src_uri, dst_dir):
 
 def copy_to_gcs(src_dir, dst_uri):
     if shutil.which("gsutil"):
-        subprocess.run(["gsutil", "-m", "-q", "cp", "-r", src_dir.rstrip("/") + "/*", dst_uri.rstrip("/") + "/"], check=True)
+        subprocess.run(["gsutil", "-m", "-q", "cp", "-r", src_dir.rstrip("/") + "/*", dst_uri.rstrip("/") + "/"],
+                       check=True)
     else:
         shutil.copytree(src_dir, gcs_to_fuse(dst_uri.rstrip("/")), dirs_exist_ok=True)
 
