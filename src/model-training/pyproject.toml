@@ -17,5 +17,42 @@ plots = [
     "matplotlib>=3.8",
 ]
 
+# Test-only tools (not in the Docker image: `uv sync --frozen` skips extras).
+# matplotlib: plot_benchmark.py smoke test; google-cloud-storage: imports in pipeline_*.py
+test = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "matplotlib>=3.8",
+    "google-cloud-storage>=2.14,<4",
+]
+
 [tool.uv]
 package = false
+
+# CPU-only PyTorch wheels on Linux (this uv environment / Dockerfile is CPU-only; real GPU
+# training uses Dockerfile.gpu, which installs from the Vertex PyTorch image and ignores this).
+# Avoids pulling ~4 GB of CUDA libraries into the CPU image and CI. macOS is unaffected.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "vertex/package"]  # vertex/package: so tests can import trainer.task
+addopts = "--strict-markers -ra"
+markers = ["integration: real training/evaluation runs on a tiny dataset with a tiny timm model"]
+
+[tool.coverage.run]
+source = ["."]
+# vertex/package/trainer/train.py is a build-time copy of train.py (package-trainer.sh);
+# gcs_utils.py is identical to data-processor/gcs_utils.py and is tested there.
+omit = ["tests/*", ".venv/*", "vertex/package/trainer/train.py", "gcs_utils.py"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 50
