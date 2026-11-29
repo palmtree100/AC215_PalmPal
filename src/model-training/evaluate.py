@@ -61,7 +61,7 @@ def main():
     with torch.no_grad():
         for x, y in loader:
             logits = model(x.to(device)).cpu()
-            top5 = logits.topk(5, dim=1).indices
+            top5 = logits.topk(min(5, logits.size(1)), dim=1).indices  # < 5 classes: top-k = all
             top5_hits += (top5 == y.unsqueeze(1)).any(dim=1).sum().item()
             y_pred += logits.argmax(dim=1).tolist()
             y_true += y.tolist()
