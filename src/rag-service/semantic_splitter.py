@@ -120,6 +120,11 @@ class SemanticChunker(BaseDocumentTransformer):
     ):
         self._add_start_index = add_start_index
         self.buffer_size = buffer_size
+        if breakpoint_threshold_type not in BREAKPOINT_DEFAULTS:
+            raise ValueError(
+                f"Got unexpected `breakpoint_threshold_type`: "
+                f"{breakpoint_threshold_type}"
+            )
         self.breakpoint_threshold_type = breakpoint_threshold_type
         self.number_of_chunks = number_of_chunks
         self.sentence_split_regex = sentence_split_regex

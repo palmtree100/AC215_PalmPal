@@ -153,6 +153,20 @@ https://palmpal-wfabokkqhq-uc.a.run.app/
 The text pipeline uses `inputs_palm_info` as its source and writes intermediate
 files to `outputs_palm_info`.
 
+## Run unit tests
+
+The starter test run currently enables 11 basic tests across the RAG API, text
+retrieval, and semantic splitting. Image RAG tests and additional cases remain
+commented out for later expansion. External Vertex AI and ChromaDB calls are mocked
+so the active tests do not require cloud credentials or running services.
+
+From `src/rag-service`, install the test extra and run the suite:
+
+```bash
+uv sync --extra test
+uv run pytest
+```
+
 ### 1. Chunk the palm reference documents
 
 Choose a splitting method. Character splitting is the default; recursive and

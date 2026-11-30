@@ -16,7 +16,6 @@ from google.genai import types
 from langchain.text_splitter import CharacterTextSplitter
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from semantic_splitter import SemanticChunker
-import agent_tools
 
 # Setup
 GCP_PROJECT = os.environ["GCP_PROJECT"]
@@ -113,6 +112,7 @@ def embed():
             f"Image manifest not found: {manifest_path}. Run --chunk first."
         )
 
+    os.makedirs(OUTPUT_IMAGES_FOLDER, exist_ok=True)
     embeddings = []
     with open(manifest_path, "r", encoding="utf-8") as manifest:
         for line in manifest:
