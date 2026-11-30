@@ -61,6 +61,22 @@ jobs:
           echo "## ${{ matrix.service }} test coverage" >> "$GITHUB_STEP_SUMMARY"
           uv run --frozen --extra test coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
 
+  # --------------------------------------------------------- RAG service tests
+  rag-service:
+    name: RAG service unit tests
+    needs: lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/rag-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install (from the lockfile)
+        run: uv sync --frozen --extra test
+      - name: Unit tests
+        run: uv run --frozen --extra test python -m pytest tests/unit -v
+
   # ------------------------------------------- API service (in its container)
   api-service:
     name: API service (build + unit + integration + system)
