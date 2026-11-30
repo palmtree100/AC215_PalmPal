@@ -408,9 +408,9 @@ User question:
 
     metadata = results.get("metadatas") or [[]]
     sources = [
-        item.get("source")
-        for item in metadata[0]
-        if item and item.get("source")
+    item.get("source") or item.get("book")
+    for item in metadata[0]
+    if item and (item.get("source") or item.get("book"))
     ]
     return {
         "answer": response.text or "No response generated.",

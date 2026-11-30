@@ -1,14 +1,15 @@
 
+import re
+import time
+
 import streamlit as st
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
+from api_client import identify_palm, ask_palmpal
 
-from api_client import identify_palm, ask_palmpal, get_species
 
-
-def pretty_species(slug: str) -> str:
-    """Slug -> display name, e.g. 'acrocomia_aculeata' -> 'Acrocomia aculeata'."""
-    return slug.replace("_", " ").capitalize()
-
+# ==========================================
+# 1. Page Configuration
+# ==========================================
 
 st.set_page_config(
     page_title="PalmPal | Palm Tree Explorer",
@@ -32,115 +33,292 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+
+# ==========================================
+# 2. Helper Functions
+# ==========================================
+
+def pretty_species(slug):
+    return slug.replace("_", " ").capitalize()
+
+
+def typed_response(answer):
+    for chunk in re.findall(r"\S+\s*|\s+", answer):
+        yield chunk
+        time.sleep(0.02)
+
+
+def display_sources(sources):
+    if sources:
+        with st.expander("📚 Retrieved Sources"):
+            for index, source in enumerate(sources, 1):
+                st.caption(f"{index}. {source}")
+    else:
+        st.caption("No sources were returned.")
+
+
+# ==========================================
+# 3. Session State
+# ==========================================
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+
+# ==========================================
+# 4. Navigation
+# ==========================================
+
 st.title("🌴 PalmPal")
 st.caption("Discover, identify, and learn about palm trees.")
 
 page = st.sidebar.radio(
     "Explore PalmPal",
-    ["🏠 Home", "📷 Identify a Palm", "💬 Ask PalmPal", "🌿 Palm Library"]
+    [
+        "🏠 Home",
+        "📷 Identify a Palm",
+        "💬 Ask PalmPal",
+        "🌿 Palm Library",
+    ],
 )
 
+
+# ==========================================
+# 5. Home Page
+# ==========================================
+
 if page == "🏠 Home":
-    st.header("Every palm has a story.")
+
+    st.header("Welcome to PalmPal")
+
     st.write(
-        "Welcome to PalmPal, your AI-powered palm tree "
-        "identification and learning companion."
+        "Explore palm trees through artificial intelligence "
+        "and an educational knowledge base."
     )
-    st.info("Upload a palm photo, explore species, or ask botanical questions.")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.subheader("📷 Identify a Palm")
+        st.write(
+            "Upload a palm image to discover its predicted "
+            "species and classification confidence."
+        )
+
+    with col2:
+        st.subheader("💬 Ask PalmPal")
+        st.write(
+            "Ask questions about palm trees and explore "
+            "answers supported by retrieved sources."
+        )
+
+    st.info("Choose a feature from the sidebar to get started.")
+
+
+# ==========================================
+# 6. Vision Classification
+# ==========================================
 
 elif page == "📷 Identify a Palm":
-    st.header("Identify a Palm")
-    st.write("Upload a photo to identify its palm species.")
+
+    st.header("Identify a Palm Tree")
 
     uploaded_file = st.file_uploader(
-        "Choose a palm tree image",
+        "Upload a palm image",
         type=["jpg", "jpeg", "png"],
     )
 
-    if uploaded_file is not None:
-        image = Image.open(uploaded_file)
-        st.image(image, caption="Uploaded palm image", width=400)
+    if uploaded_file is None:
+        st.info("Upload a JPG or PNG image to get started.")
 
-        if st.button("Identify Palm"):
-            try:
-                result = identify_palm(
-                    uploaded_file.getvalue(),
-                    uploaded_file.name,
-                )
+    else:
+        try:
+            image = Image.open(uploaded_file)
+            image.load()
 
-                if result.get("mock"):
-                    st.info("Demo backend response — not a real prediction.")
-                species = result.get("species")
-                top5 = result.get("top5") or []
-                if species:
-                    name = pretty_species(species)
-                    confidence = result.get("confidence")
-                    if confidence is not None:
-                        st.success(f"**{name}** — {confidence:.1%} confidence")
-                    else:
-                        st.success(f"**{name}**")
-                    # Palms look alike, so the right answer is often in #2–5.
-                    others = top5[1:] if len(top5) > 1 else []
-                    if others:
-                        st.markdown("**Other likely matches:**")
-                        for cand in others:
-                            st.write(
-                                f"- {pretty_species(cand['species'])} — "
-                                f"{cand.get('confidence', 0):.1%} confidence"
+        except (UnidentifiedImageError, OSError, ValueError):
+            st.error("Invalid image. Please upload a valid image.")
+
+        else:
+            st.image(
+                image,
+                caption="Uploaded palm image",
+                width=400,
+            )
+
+            if st.button("Identify Palm"):
+                try:
+                    with st.spinner("Analyzing your palm image..."):
+                        result = identify_palm(
+                            uploaded_file.getvalue(),
+                            uploaded_file.name,
+                        )
+
+                    if result.get("mock"):
+                        st.warning("This is a demonstration result.")
+
+                    predictions = result.get("top5", [])
+
+                    if predictions:
+                        best = predictions[0]
+
+                        st.success("Image analysis completed.")
+
+                        st.subheader(
+                            pretty_species(best["species"])
+                        )
+
+                        confidence = float(best["confidence"])
+
+                        st.metric(
+                            "Prediction Confidence",
+                            f"{confidence:.1%}",
+                        )
+
+                        st.progress(
+                            min(1.0, max(0.0, confidence))
+                        )
+
+                        st.subheader("Top Predictions")
+
+                        for prediction in predictions:
+                            species = pretty_species(
+                                prediction["species"]
                             )
-                else:
-                    st.write(result.get("message", "Response received."))
-            except Exception as e:
-                st.error(f"Backend connection failed: {e}")
+                            score = float(
+                                prediction["confidence"]
+                            )
 
+                            st.write(f"{species}: {score:.1%}")
+                            st.progress(
+                                min(1.0, max(0.0, score))
+                            )
+
+                        st.caption(
+                            "Predictions are model estimates "
+                            "and may not always be correct."
+                        )
+
+                    else:
+                        st.warning(
+                            "No predictions were returned. "
+                            "Please try another image."
+                        )
+
+                except Exception:
+                    st.error(
+                        "Image identification is currently "
+                        "unavailable. Please try again later."
+                    )
+
+
+# ==========================================
+# 7. RAG Chat Interface
+# ==========================================
 
 elif page == "💬 Ask PalmPal":
-    st.header("Ask PalmPal")
-    st.write("Ask questions about palm trees and their characteristics.")
 
-    question = st.text_input(
-        "Your question",
-        placeholder="How do I care for a coconut palm?",
+    st.header("Ask PalmPal")
+
+    st.caption(
+        "Ask questions about palm trees, their characteristics, "
+        "habitats, and care."
     )
 
-    if st.button("Ask"):
-        if question.strip():
-            try:
-                result = ask_palmpal(question)
-                if result.get("mock"):
-                    st.info("Demo backend response — RAG not connected yet.")
-                st.write(result.get("answer", "No answer returned."))
-                for source in result.get("sources", []):
-                    st.caption(str(source))
-            except Exception as e:
-                st.error(f"Backend connection failed: {e}")
-        else:
-            st.warning("Please enter a question.")
+    if st.sidebar.button("Clear Conversation"):
+        st.session_state.messages = []
+        st.rerun()
 
+    if not st.session_state.messages:
+        st.info(
+            "Try asking: What are the characteristics "
+            "of a date palm?"
+        )
+
+    # Display previous messages
+    for message in st.session_state.messages:
+
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+            if message["role"] == "assistant":
+                if message.get("mock"):
+                    st.warning("This is a demonstration response.")
+                display_sources(message.get("sources", []))
+
+    # Accept a new question
+    question = st.chat_input("Ask a question about palm trees...")
+
+    if question is not None:
+
+        question = question.strip()
+
+        if not question:
+            st.warning("Please enter a valid question.")
+
+        else:
+            st.session_state.messages.append({
+                "role": "user",
+                "content": question,
+            })
+
+            with st.chat_message("user"):
+                st.markdown(question)
+
+            with st.chat_message("assistant"):
+
+                try:
+                    with st.spinner("Searching the palm knowledge base..."):
+                        result = ask_palmpal(question)
+
+                    answer = (
+                        result.get("answer")
+                        or "No answer was returned."
+                    )
+
+                    sources = result.get("sources") or []
+
+                    if result.get("mock"):
+                        st.warning("This is a demonstration response.")
+
+                    st.write_stream(typed_response(answer))
+
+                    display_sources(sources)
+
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": answer,
+                        "sources": sources,
+                        "mock": result.get("mock", False),
+                    })
+
+                except Exception:
+                    st.error(
+                        "PalmPal is currently unavailable. "
+                        "Please try again later."
+                    )
+
+
+# ==========================================
+# 8. Palm Library
+# ==========================================
 
 elif page == "🌿 Palm Library":
-    st.header("Palm Species Library")
 
-    species = [
-        "Cocos nucifera",
-        "Sabal palmetto",
-        "Serenoa repens",
-        "Sabal minor",
-        "Washingtonia robusta",
-        "Chamaerops humilis",
-        "Phoenix canariensis",
-        "Washingtonia filifera",
-        "Arenga engleri",
-        "Rhopalostylis sapida",
-    ]
+    st.header("Palm Library")
 
-    selected = st.selectbox("Select a palm species", species)
-
-    st.subheader(selected)
     st.info(
-        "Detailed botanical information and RAG source "
-        "integration will be added here."
+        "Explore palm species using the Ask PalmPal feature."
     )
 
+    st.caption(
+        "The dedicated botanical library is under development."
+    )
+
+
+# ==========================================
+# 9. Footer
+# ==========================================
+
 st.divider()
-st.caption("PalmPal | Harvard Applied Data Science Project")
+st.caption("PalmPal — Harvard Applied Data Science Project")
