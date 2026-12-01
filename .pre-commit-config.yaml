@@ -19,4 +19,4 @@ repos:
     rev: 7.3.0
     hooks:
       - id: flake8
-        files: ^src/(api-service|data-collector|data-processor|model-training)/.*\.py$
+        files: ^src/(api-service|frontend-app|data-collector|data-processor|model-training)/.*\.py$
