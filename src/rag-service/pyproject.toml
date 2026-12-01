@@ -31,3 +31,6 @@ package = false
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "--strict-markers -ra"
+markers = [
+    "integration: API and RAG orchestration with external services mocked",
+]

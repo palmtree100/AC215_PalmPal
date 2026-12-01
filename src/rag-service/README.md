@@ -155,10 +155,11 @@ files to `outputs_palm_info`.
 
 ## Run unit tests
 
-The starter test run currently enables 11 basic tests across the RAG API, text
-retrieval, and semantic splitting. Image RAG tests and additional cases remain
-commented out for later expansion. External Vertex AI and ChromaDB calls are mocked
-so the active tests do not require cloud credentials or running services.
+The starter test run currently enables 11 basic unit tests across the RAG API, text
+retrieval, and semantic splitting, plus one API-to-RAG integration test. Image RAG
+tests and additional cases remain commented out for later expansion. External
+Vertex AI and ChromaDB calls are mocked so these tests do not require cloud
+credentials or running services.
 
 From `src/rag-service`, install the test extra and run the suite:
 
