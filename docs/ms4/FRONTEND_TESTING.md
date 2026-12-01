@@ -70,8 +70,8 @@ frontend, FastAPI gateway, and RAG service.
 | FT-10 | Clear conversation | Chat history is removed | Passed |
 | FT-11 | Image upload | Valid image is accepted | Passed |
 | FT-12 | Image preview | Uploaded image is displayed | Passed |
-| FT-13 | Vision inference | Species predictions are returned | Pending |
-| FT-14 | Confidence scores | Prediction scores are displayed | Pending |
+| FT-13 | Vision inference | Species predictions are returned | Passed |
+| FT-14 | Confidence scores | Prediction scores are displayed | Passed |
 | FT-15 | Invalid image | User-friendly error is displayed | Passed |
 | FT-16 | Empty state | Appropriate guidance is displayed | Passed |
 | FT-17 | Backend failure | User-friendly error is displayed | Passed |
@@ -80,13 +80,13 @@ frontend, FastAPI gateway, and RAG service.
 ### Test Summary
 
 - Total test cases: 18
-- Passed: 16
+- Passed: 18
 - Failed: 0
-- Pending: 2
-- Test completion rate: 88.9%
+- Pending: 0
+- Manual test pass rate: 100%
 
-The two pending tests require the updated
-PyTorch model checkpoint.
+All 18 manual functional test cases passed, including
+vision inference and confidence score visualization.
 
 This completion rate represents functional test
 cases, not automated code coverage.
@@ -173,18 +173,23 @@ successfully displayed in the frontend.
 No vector database reconstruction or embedding
 regeneration was required.
 
-## 7. Pending Vision Integration Testing
+## 7. Vision Integration Testing
 
 The updated vision model requires the following
 checkpoint:
 
 models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt
 
-The checkpoint was not available in the local
-environment at the time of testing.
+The updated checkpoint was obtained from the shared
+Google Drive and installed locally. The API container
+was rebuilt successfully.
 
-Vision test cases will be completed once the
-required artifact becomes available.
+End-to-end vision inference was verified through Streamlit.
+The model returned five predictions, with a top prediction
+of Chrysalidocarpus lutescens at 33.8% confidence.
+Both FT-13 and FT-14 passed.
+
+This verifies functional integration, not classification accuracy.
 
 ## 8. Automated Testing and CI
 
@@ -247,11 +252,12 @@ The interface was tested at different browser widths.
 
 ### 9.10 Vision Prediction
 
-Pending validation with the updated PyTorch checkpoint.
+Vision inference and confidence visualization were successfully tested.
+
+![Vision Prediction](screenshots/vision_prediction.png)
 
 ## 10. Testing Limitations
 
-- Updated vision checkpoint is not yet available locally.
 - Clean-environment full-stack startup is not yet verified.
 - Automated frontend coverage has not been measured.
 - Retrieved sources are document-level references.

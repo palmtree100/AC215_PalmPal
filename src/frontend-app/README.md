@@ -184,8 +184,8 @@ python -m py_compile src/frontend-app/app.py src/frontend-app/api_client.py
 | FT-10 | Clear conversation | Chat history is removed | Passed |
 | FT-11 | Image upload | Valid image is accepted | Passed |
 | FT-12 | Image preview | Uploaded image is displayed | Passed |
-| FT-13 | Vision inference | Species predictions are returned | Pending |
-| FT-14 | Confidence scores | Prediction scores are displayed | Pending |
+| FT-13 | Vision inference | Species predictions are returned | Passed |
+| FT-14 | Confidence scores | Prediction scores are displayed | Passed |
 | FT-15 | Invalid image | User-friendly error is displayed | Passed |
 | FT-16 | Empty state | Appropriate guidance is displayed | Passed |
 | FT-17 | Backend failure | User-friendly error is displayed | Passed |
@@ -194,16 +194,20 @@ python -m py_compile src/frontend-app/app.py src/frontend-app/api_client.py
 ### Test Summary
 
 - Total test cases: 18
-- Passed: 16
+- Passed: 18
 - Failed: 0
-- Pending: 2
-- Test completion rate: 88.9%
+- Pending: 0
+- Manual test pass rate: 100%
 
-The two pending tests require the updated
-PyTorch model checkpoint.
+All 18 manual functional test cases passed, including
+vision inference and confidence score visualization.
 
 This completion rate represents functional test
 cases, not automated code coverage.
+
+Vision inference was successfully verified using the updated PyTorch checkpoint.
+
+[Vision prediction screenshot](../../docs/ms4/screenshots/vision_prediction.png)
 
 ### Additional Test Observations
 
@@ -244,8 +248,7 @@ embeddings.
 - Retrieved sources represent retrieved documents,
   not necessarily sentence-level citations.
 - The dedicated Palm Library is under development.
-- End-to-end testing with the updated PyTorch
-  checkpoint remains pending.
+- Clean-environment full-stack startup remains unverified.
 
 ## 13. Future Improvements
 

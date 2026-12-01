@@ -317,7 +317,7 @@ to be associated with corresponding backend logs.
 | Endpoint | Status |
 |---|---|
 | POST /api/chat | Manually verified through the frontend |
-| POST /api/identify | Updated checkpoint validation pending |
+| POST /api/identify | End-to-end inference verified through the frontend |
 | GET /health | Requires current verification |
 | GET /api/species | Requires current verification |
 

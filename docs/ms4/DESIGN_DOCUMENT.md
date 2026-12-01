@@ -94,7 +94,7 @@ Source: [MS1 Project Proposal, Page 3](../ac215_ms1_proposal_palmpal_v2a.pdf).
 | Original MS1 Design | MS4 Implementation | Status |
 |---|---|---|
 | Capture and upload images | Image upload and preview | Upload verified; camera capture not implemented |
-| Palm species identification | Identify a Palm page | Updated model validation pending |
+| Palm species identification | Identify a Palm page | End-to-end inference verified |
 | AI Assistant Bot | Interactive RAG chat | Implemented and tested |
 | Facilitating Panel | Palm Library page | Placeholder |
 | Species browsing and filtering | Dedicated library functionality | Not implemented |
@@ -440,14 +440,17 @@ Verified functionality includes:
 - Backend failure handling.
 - Desktop responsiveness.
 
-Pending validation:
+Additional verified features:
 
 - Vision inference using the updated PyTorch checkpoint.
-- Confidence score visualization with the updated model.
+- Top-5 predictions and confidence score visualization.
+
+Pending validation:
+
 - Clean-environment full-stack startup.
 
-A total of 16 out of 18 functional test cases
-have passed, with two pending model-dependent tests.
+All 18 manual functional test cases passed,
+including both model-dependent vision tests.
 
 Detailed results and screenshot evidence are
 available in [Frontend Testing](FRONTEND_TESTING.md).
