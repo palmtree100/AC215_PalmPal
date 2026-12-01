@@ -34,6 +34,19 @@ with per-container dependencies managed by **`uv`**.
 
 ---
 
+## Milestone 4: what's new
+
+| Deliverable | Where |
+|---|---|
+| **Application design** — wireframes, solution and technical architecture, data flow, sequence diagrams, code organization | [docs/ms4/DESIGN_DOCUMENT.md](docs/ms4/DESIGN_DOCUMENT.md) (also [.docx](docs/ms4/PalmPal_Design.docx)) |
+| **API contract** — every endpoint, request/response format and error code | [docs/ms4/API_CONTRACT.md](docs/ms4/API_CONTRACT.md) |
+| **APIs and frontend** — FastAPI gateway now serving the best MS3 model (PyTorch EfficientNet-B0, top 16 layers fine-tuned); Streamlit UI with photo identification (top-1 + top-5) and chat with retrieved sources | [src/api-service](src/api-service/), [src/frontend-app](src/frontend-app/), [run the app](#run-the-app) |
+| **Continuous integration** — GitHub Actions on every push and pull request: Flake8 → Docker build → unit → integration → system tests, with coverage reports | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| **Automated tests** — 286 tests across six services; 97–100% coverage for the API, frontend and pipeline services | [docs/ms4/TESTING.md](docs/ms4/TESTING.md) |
+| **Test documentation** — tools, test types, CI pipeline, how to run every suite | [docs/ms4/TESTING.md](docs/ms4/TESTING.md), [docs/ms4/FRONTEND_TESTING.md](docs/ms4/FRONTEND_TESTING.md) (manual UI tests) |
+
+Run all tests for one service (from its folder): `uv sync --extra test && uv run --extra test python -m pytest --cov`.
+
 ## Milestone 3: what's new
 
 ### Changes since MS2
