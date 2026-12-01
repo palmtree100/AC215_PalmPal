@@ -248,7 +248,6 @@ embeddings.
 - Retrieved sources represent retrieved documents,
   not necessarily sentence-level citations.
 - The dedicated Palm Library is under development.
-- Clean-environment full-stack startup remains unverified.
 
 ## 13. Future Improvements
 

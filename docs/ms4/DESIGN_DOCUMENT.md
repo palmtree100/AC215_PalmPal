@@ -99,7 +99,7 @@ Source: [MS1 Project Proposal, Page 3](../ac215_ms1_proposal_palmpal_v2a.pdf).
 | Facilitating Panel | Palm Library page | Placeholder |
 | Species browsing and filtering | Dedicated library functionality | Not implemented |
 | Web-based interface | Streamlit application | Implemented and tested |
-| Docker-based development | Containerized frontend and backend | Implemented; clean full-stack startup pending |
+| Docker-based development | Containerized frontend and backend | Implemented |
 
 The MS4 interface retains the core objectives
 of the original proposal while introducing
@@ -132,9 +132,8 @@ The current implementation refines this design
 through dedicated Streamlit, FastAPI, PyTorch,
 ChromaDB, and RAG service components.
 
-Concurrent-load scalability and clean-environment
-full-stack startup have not yet been verified
-as part of frontend testing.
+This document focuses on frontend design,
+API integration, and functional user flows.
 
 
 ## 4. Primary User Flows
@@ -444,10 +443,6 @@ Additional verified features:
 
 - Vision inference using the updated PyTorch checkpoint.
 - Top-5 predictions and confidence score visualization.
-
-Pending validation:
-
-- Clean-environment full-stack startup.
 
 All 18 manual functional test cases passed,
 including both model-dependent vision tests.

@@ -258,7 +258,6 @@ Vision inference and confidence visualization were successfully tested.
 
 ## 10. Testing Limitations
 
-- Clean-environment full-stack startup is not yet verified.
 - Automated frontend coverage has not been measured.
 - Retrieved sources are document-level references.
 - Progressive rendering is not true backend streaming.
