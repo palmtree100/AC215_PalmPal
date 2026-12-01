@@ -75,9 +75,20 @@ jobs:
       - name: Install (from the lockfile)
         run: uv sync --frozen --extra test
       - name: Unit tests
-        run: uv run --frozen --extra test python -m pytest tests/unit -v
+        run: |
+          uv run --frozen --extra test python -m pytest tests/unit -v \
+            --cov=api --cov=cli --cov=cli_images --cov=semantic_splitter \
+            --cov-report=term
       - name: Integration tests
-        run: uv run --frozen --extra test python -m pytest tests/integration -v
+        run: |
+          uv run --frozen --extra test python -m pytest tests/integration -v \
+            --cov=api --cov=cli --cov=cli_images --cov=semantic_splitter \
+            --cov-append --cov-report=term-missing
+      - name: Coverage summary on the run page
+        if: always()
+        run: |
+          echo "## RAG service test coverage" >> "$GITHUB_STEP_SUMMARY"
+          uv run --frozen --extra test coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
 
   # ------------------------------------------- API service (in its container)
   api-service:

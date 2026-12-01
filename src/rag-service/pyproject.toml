@@ -14,7 +14,8 @@ dependencies = [
     "openai-agents>=0.3.2",
     "pandas>=2.3.3",
     "uvicorn>=0.30.0",
-    "agent_tools>=0.3.2"
+    "agent_tools>=0.3.2",
+    "pandas-stubs~=2.3.3",
 ]
 
 [project.optional-dependencies]
