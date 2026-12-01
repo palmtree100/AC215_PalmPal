@@ -14,8 +14,8 @@ Manual (exploratory) testing of the user interface is documented separately in
 | `data-collector` (iNaturalist download) | 46 | 1 | — | **99%** | `uv` job |
 | `data-processor` (cleaning, splits, dataset versions) | 66 | 1 | — | **99%** | `uv` job |
 | `model-training` (training, evaluation, pipeline steps) | 66 | 11 | — | **97%** | `uv` job |
-| `rag-service` (RAG API, chunking, retrieval) | 11 | — | — | ~31% | `uv` job (unit only) |
-| **Total** | **258** | **22** | **6** | | **286 tests** |
+| `rag-service` (RAG API, chunking, retrieval) | 57 | 1 | — | **93%** | `uv` job |
+| **Total** | **304** | **23** | **6** | | **333 tests** |
 
 Coverage is the share of each service's code lines executed by its tests (tests excluded).
 The milestone requires **≥ 50% for API/backend code**; every suite except `rag-service`
@@ -81,7 +81,7 @@ quality gate, which fails the pipeline if test macro-F1 falls below a threshold.
 
 **model-training**: data subsampling, transforms, layer unfreezing, the epoch loop's top-1/top-5, macro-F1, device choice, the benchmark table and plots, the Vertex pipeline and custom-job entrypoints; integration: real 2-epoch training runs, evaluation and its quality gate, and a **train/serve contract test** (a checkpoint written by `train.py` must load and predict in the API's `vision_adapter.py`).
 
-**rag-service** (Musa): the RAG API routes, text and image retrieval helpers, and the semantic splitter.
+**rag-service** (Musa): the RAG API routes, text and image retrieval helpers, and the semantic splitter; integration tests exercise the API-to-RAG chat flow.
 
 Many tests are parametrized: one test function runs once per row of inputs, for example
 the five `slugify` cases, four dataset sizes for every split guarantee, and the five ways
@@ -96,14 +96,15 @@ by hand from the Actions tab. A newer push to the same branch cancels the older 
 lint (Flake8)
  ├─ api-service ─ build production image → unit → integration + coverage → system tests
  ├─ tests (frontend-app | data-collector | data-processor | model-training) ─ unit → integration + coverage
- └─ rag-service ─ unit tests
+ └─ rag-service ─ unit → integration tests
 ```
 
 - **Lint** runs first; every other job waits for it.
 - **api-service** builds the production Docker image once and tests that same image. A copy of the image with pytest added runs the unit and integration tests. For the system tests, the **unmodified production image** is started next to a stand-in RAG container on a private Docker network, with the tiny checkpoint mounted, and the system tests call it over HTTP.
 - The other services run in parallel (a matrix job), each installed from its own lockfile.
+- The RAG service runs its unit and API-to-RAG integration tests in a separate `uv` job.
 - Each step runs only if the previous one passed: unit, then integration, then system.
-- **Coverage**: the API, frontend and pipeline jobs print a coverage report, fail below 50%, and add a coverage table to the run's summary page. The API's HTML/XML coverage report is uploaded as a downloadable artifact.
+- **Coverage**: the API, frontend and pipeline jobs print a coverage report, fail below 50%, and add a coverage table to the run's summary page. RAG also reports combined unit/integration coverage (93%) without a coverage floor. The API's HTML/XML coverage report is uploaded as a downloadable artifact.
 - Typical run time: about 2–3½ minutes.
 
 Deployment (CD) is not part of this workflow.
