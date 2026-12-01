@@ -126,10 +126,10 @@ docker compose up -d --build --no-deps frontend-app
 | Service | URL |
 |---|---|
 | Frontend | http://localhost:8501 |
-| API documentation (tested local setup) | http://localhost:8001/docs |
+| API documentation | http://localhost:8000/docs |
 
-The host API port may differ depending on the
-selected Docker Compose configuration.
+With `docker-compose-full-local.yaml` the API is published on
+http://localhost:8005 instead.
 
 ## 8. API Integration
 

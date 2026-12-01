@@ -175,12 +175,23 @@ docker compose run --rm model-training         # train (CPU in the container)
 ```
 
 ### Run the app
+
+**One-time setup** (files that are deliberately kept out of git):
+
+| What | Why | How |
+|---|---|---|
+| `.env` | Settings read by the containers; `docker compose` stops if it is missing | `cp .env.example .env`, then set `GCP_PROJECT_ID` |
+| Vision model | The trained checkpoint is not stored in git (16 MB binary) | `gcloud storage cp -r gs://palmpal-bucket/model/vertex_ft_efficientnet_b0_uf16_n400_v2 models/v2/` (team members can also use the shared Drive copy) |
+| GCP service-account key (chat only) | rag-api calls Gemini on Vertex AI | Put the JSON key in `secrets/` (gitignored) as `secrets/llm-service-account.json`, or set `GOOGLE_APPLICATION_CREDENTIALS=/secrets/<file>.json` in `.env` |
+| RAG index (chat only) | ChromaDB starts empty | Build it once: see [Index the RAG corpus](#index-the-rag-corpus) |
+
+**Start everything with one command:**
 ```bash
 docker compose up            # starts frontend-app (UI) + api-service + rag-api + ChromaDB
 ```
-UI at http://localhost:8501, API docs at http://localhost:8000/docs. `/api/identify` runs the
-local vision model; `/api/chat` proxies to **rag-api** (ChromaDB + Gemini/Vertex). Chat needs a
-GCP key in `secrets/` and an indexed corpus (`run-pipeline.sh` or the `rag-cli` index step).
+UI at **http://localhost:8501**, API at **http://localhost:8000** (interactive docs at
+http://localhost:8000/docs). `/api/identify` runs the local vision model; `/api/chat` proxies to
+**rag-api** (ChromaDB + Gemini/Vertex). Photo identification needs only the `.env` file and the model.
 
 ### Index the RAG corpus
 ```bash

@@ -417,9 +417,6 @@ AC215_PalmPal/
 
 ## 12. Implementation Status
 
-
-## 12. Implementation Status
-
 The frontend and RAG integration have been
 implemented and manually tested locally.
 

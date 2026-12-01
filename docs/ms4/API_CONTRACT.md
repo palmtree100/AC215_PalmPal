@@ -15,12 +15,12 @@ the Python Requests library.
 | Environment | Base URL |
 |---|---|
 | Docker internal network | http://api-service:8000 |
-| Current local host setup | http://localhost:8001 |
-| Interactive API documentation | http://localhost:8001/docs |
-| OpenAPI specification | http://localhost:8001/openapi.json |
+| Local host (`docker compose up`) | http://localhost:8000 |
+| Interactive API documentation | http://localhost:8000/docs |
+| OpenAPI specification | http://localhost:8000/openapi.json |
 
-Host ports may vary depending on the selected
-Docker Compose configuration.
+With `docker-compose-full-local.yaml` the API is published on
+http://localhost:8005 instead (`BACKEND_PORT`).
 
 ## 3. Endpoint Summary
 
@@ -75,7 +75,7 @@ multipart/form-data
 ### Example Request
 
 ```bash
-curl -X POST http://localhost:8001/api/identify \
+curl -X POST http://localhost:8000/api/identify \
   -F "file=@palm.jpg"
 ```
 
@@ -166,7 +166,7 @@ application/json
 ### Example cURL Request
 
 ```bash
-curl -X POST http://localhost:8001/api/chat \
+curl -X POST http://localhost:8000/api/chat \
   -H "Content-Type: application/json" \
   -d '{"question":"What are the characteristics of a date palm?"}'
 ```
