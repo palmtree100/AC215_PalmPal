@@ -161,6 +161,21 @@ API responses.
 
 ## 10. Testing
 
+### Automated Tests
+
+37 automated tests (99% coverage) run in GitHub Actions on every push:
+unit tests for `api_client.py`, page tests that drive `app.py` with
+Streamlit's `AppTest`, and an integration test against a stand-in API
+over real HTTP. To run them locally:
+
+```bash
+cd src/frontend-app
+uv sync --extra test
+uv run --extra test python -m pytest --cov
+```
+
+See [docs/ms4/TESTING.md](../../docs/ms4/TESTING.md) for the full testing strategy.
+
 ### Syntax Validation
 
 ```bash
@@ -169,7 +184,6 @@ python -m py_compile src/frontend-app/app.py src/frontend-app/api_client.py
 
 ### Manual Functional Testing
 
-|
 | ID | Test Case | Expected Result | Status |
 |---|---|---|---|
 | FT-01 | Python syntax | No syntax errors | Passed |
@@ -255,7 +269,7 @@ embeddings.
 - Context-aware multi-turn conversations.
 - Improved retrieval relevance.
 - Expanded botanical library.
-- Additional automated frontend tests.
+- Browser-level end-to-end tests (e.g. Playwright).
 
 ---
 

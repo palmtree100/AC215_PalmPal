@@ -81,7 +81,7 @@ quality gate, which fails the pipeline if test macro-F1 falls below a threshold.
 
 **model-training**: data subsampling, transforms, layer unfreezing, the epoch loop's top-1/top-5, macro-F1, device choice, the benchmark table and plots, the Vertex pipeline and custom-job entrypoints; integration: real 2-epoch training runs, evaluation and its quality gate, and a **train/serve contract test** (a checkpoint written by `train.py` must load and predict in the API's `vision_adapter.py`).
 
-**rag-service** (Musa): the RAG API routes, text and image retrieval helpers, and the semantic splitter; integration tests exercise the API-to-RAG chat flow.
+**rag-service** (Musa): the RAG API routes, text and image retrieval helpers, and the semantic splitter; an integration test exercises the API-to-RAG chat flow.
 
 Many tests are parametrized: one test function runs once per row of inputs, for example
 the five `slugify` cases, four dataset sizes for every split guarantee, and the five ways
@@ -135,8 +135,10 @@ requires the model checkpoint in `models/v2/`):
 export GCP_PROJECT=unused GOOGLE_APPLICATION_CREDENTIALS_HOST=/dev/null
 docker compose -f docker-compose-full-local.yaml up -d --build --no-deps api-service frontend-app
 cd src/api-service
-API_BASE_URL=http://localhost:8005 uv run --extra test python -m pytest tests/system -v
+API_BASE_URL=http://localhost:8005 uv run --extra test python -m pytest tests/system -v -k "not question"
 ```
+`-k "not question"` leaves out the chat test, which also needs `rag-api` running (full stack).
+
 **Lint and pre-commit:**
 ```bash
 uvx flake8@7.3.0 src/api-service src/frontend-app src/data-collector src/data-processor src/model-training

@@ -197,11 +197,13 @@ This document covers frontend syntax validation,
 container build testing, and manual integration
 testing.
 
-Automated backend tests and CI configuration are
-maintained separately within the project.
-
-No automated frontend test coverage percentage
-is claimed in this document.
+The frontend also has an automated test suite
+(37 tests, 99% coverage) that runs in GitHub Actions
+on every push: unit tests for `api_client.py`, page
+tests that drive `app.py` with Streamlit's `AppTest`,
+and an integration test against a stand-in API over
+real HTTP. See [Testing](TESTING.md) for details and
+for how to run them.
 
 
 ## 9. Screenshot Evidence
@@ -258,7 +260,6 @@ Vision inference and confidence visualization were successfully tested.
 
 ## 10. Testing Limitations
 
-- Automated frontend coverage has not been measured.
 - Retrieved sources are document-level references.
 - Progressive rendering is not true backend streaming.
 

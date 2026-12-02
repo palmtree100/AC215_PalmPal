@@ -29,7 +29,7 @@ APP  (docker compose up — stays running to serve users)
                                                         └▶ rag-api ─▶ ChromaDB + Gemini/Vertex  (/api/chat)
 ```
 
-Each component is its own container (course `project-setup-template`), wired via `docker-compose-rag-n-ui.yml`,
+Each component is its own container (course `project-setup-template`), wired together by the root `docker-compose.yml`,
 with per-container dependencies managed by **`uv`**.
 
 ---
@@ -115,10 +115,9 @@ uv run --project src/ml-workflow python src/ml-workflow/pipeline.py run --sample
   (`palmpal-classifier-pipeline`) and the pipeline live in project **`palmpal`**; the deployed app lives in
   a teammate's project. All project-specific values are environment variables in the scripts, so the
   training/pipeline work can move projects without code changes.
-- **Serving still uses the MS2 model.** The api-service still loads the MS2 TensorFlow model
-  (`models/efficientnetb0_imagenet_n0_uf0/model.keras`). Switching it to the new PyTorch models is planned
-  for the next milestone (the `model.pt` checkpoint was designed for it; `evaluate.py` already rebuilds a
-  model from the checkpoint alone).
+- **Serving now uses the best MS3 model (since MS4).** The api-service loads the PyTorch checkpoint
+  `models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt` (EfficientNet-B0, top 16 layers fine-tuned,
+  test macro-F1 0.614); the checkpoint carries its own architecture, class list and preprocessing settings.
 - **Multi-GPU / distributed training: not used.** Each run fits comfortably on one NVIDIA T4 (an
   EfficientNet-B0 run takes about 20 minutes including startup), so instead of splitting one run across
   GPUs, the benchmark runs **4 independent jobs in parallel** (one T4 each). Data-parallel training would
@@ -194,9 +193,14 @@ http://localhost:8000/docs). `/api/identify` runs the local vision model; `/api/
 **rag-api** (ChromaDB + Gemini/Vertex). Photo identification needs only the `.env` file and the model.
 
 ### Index the RAG corpus
+Build the ChromaDB index once (needs the GCP key from the setup table; the embed step calls Vertex AI):
 ```bash
-docker compose run --rm rag-cli python cli.py --help    # chunk → embed → load ChromaDB
+docker compose up -d chromadb
+docker compose run --rm rag-cli python cli.py --chunk --chunk_type char-split   # split the palm documents
+docker compose run --rm rag-cli python cli.py --embed --chunk_type char-split   # embed the chunks
+docker compose run --rm rag-cli python cli.py --load  --chunk_type char-split   # load into ChromaDB
 ```
+`docker compose run --rm rag-cli python cli.py --help` lists every option.
 
 ### Fast training (GPU)
 The containers are CPU-only. On Apple Silicon, PyTorch uses the Mac GPU (**MPS**) automatically when
@@ -219,7 +223,7 @@ model. Full details (request formats, error codes, verified results): [`src/api-
 | GET | `/health` | Health check → `{"status": "ok", ...}` |
 | POST | `/api/identify` | Identify the palm in an uploaded JPG/PNG (`multipart/form-data`, field `file`) → top-1 species + confidence + top-5 |
 | POST | `/api/chat` | Ask a palm question (`{"question": "..."}`); forwarded to the RAG service → `answer`, `sources` |
-| GET | `/api/species` | The 32 supported species (static list) |
+| GET | `/api/species` | A static list of 10 example species (placeholder) |
 
 ```bash
 curl http://localhost:8000/health
@@ -265,7 +269,7 @@ containers in one Cloud Run service:
 The containers communicate over `127.0.0.1`; only
 Streamlit is exposed to Cloud Run ingress. They scale and deploy together.
 
-Below steps are in `palmpal-rag/deploy_gcp_cloud_run_service_steps.sh` 
+Below steps are in `src/rag-service/deploy_gcp_cloud_run_service_steps.sh` 
 
 From the repository root in a terminal window, set your project and region, enable the
 required APIs, create an Artifact Registry repository once, and authenticate
@@ -366,14 +370,11 @@ https://palmpal-wfabokkqhq-uc.a.run.app/
 ![Deployed app: identify a palm](docs/ms3/screenshots/deployed_app_identify.png)
 ![Deployed app: ask PalmPal](docs/ms3/screenshots/deployed_app_chat.png)
 ---
-<<<<<<< HEAD
-=======
 ### Cloud Run service monitoring  
 
 ![Cloud Run service metrics](docs/ms3/screenshots/cloud_run_metrics.png)
 
 ----
->>>>>>> d0480cc36a54f3f73fb4320b145cba3d1e84f6d2
 
 ## Pipeline components
 

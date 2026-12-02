@@ -79,53 +79,40 @@ curl -X POST http://localhost:8000/api/identify \
   -F "file=@palm.jpg"
 ```
 
-### Illustrative Response
+### Example Response
+
+A held-out test photo of *Washingtonia robusta*, classified by the deployed
+checkpoint (`vertex_ft_efficientnet_b0_uf16_n400_v2`; confidences rounded):
 
 ```json
 {
+  "species": "washingtonia_robusta",
+  "confidence": 0.84,
   "top5": [
-    {
-      "species": "phoenix_dactylifera",
-      "confidence": 0.82
-    },
-    {
-      "species": "washingtonia_robusta",
-      "confidence": 0.12
-    },
-    {
-      "species": "cocos_nucifera",
-      "confidence": 0.04
-    },
-    {
-      "species": "adonidia_merrillii",
-      "confidence": 0.015
-    },
-    {
-      "species": "caryota_mitis",
-      "confidence": 0.005
-    }
-  ]
+    {"species": "washingtonia_robusta", "confidence": 0.84},
+    {"species": "livistona_chinensis", "confidence": 0.06},
+    {"species": "sabal_palmetto", "confidence": 0.06},
+    {"species": "chamaerops_humilis", "confidence": 0.01},
+    {"species": "sabal_minor", "confidence": 0.01}
+  ],
+  "mock": false
 }
 ```
 
-The values above are illustrative, not actual
-predictions from the updated checkpoint.
+`species` and `confidence` repeat the top-1 entry of `top5`.
 
 ### Response Fields Used by the Frontend
 
 | Field | Type | Description |
 |---|---|---|
-| top5 | Array | Ranked species predictions |
-| species | String | Predicted species identifier |
-| confidence | Float | Model confidence score |
-| mock | Boolean | Optional demonstration-result flag |
+| species | String | Top-1 species identifier |
+| confidence | Float | Top-1 softmax probability (0–1) |
+| top5 | Array | Up to 5 `{species, confidence}` predictions, highest first |
+| mock | Boolean | `true` only for demonstration results |
 
 The frontend displays the first ranked prediction
 as the primary result and visualizes the returned
 confidence scores.
-
-The exact updated vision response must be confirmed
-during integration testing.
 
 ### Error Responses
 
@@ -318,8 +305,8 @@ to be associated with corresponding backend logs.
 |---|---|
 | POST /api/chat | Manually verified through the frontend |
 | POST /api/identify | End-to-end inference verified through the frontend |
-| GET /health | Requires current verification |
-| GET /api/species | Requires current verification |
+| GET /health | Verified by automated system tests against the running API container |
+| GET /api/species | Verified by automated system tests against the running API container |
 
 ## 12. References
 

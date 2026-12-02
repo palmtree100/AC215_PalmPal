@@ -231,6 +231,22 @@ models directory into the API container.
 Google Cloud credentials are required by the
 RAG service, not by the frontend.
 
+### API Contract Summary
+
+The frontend uses four endpoints on the API gateway
+(`http://localhost:8000` locally). Full request/response
+details and error codes are in the [API Contract](API_CONTRACT.md).
+
+| Method | Endpoint | Request | Response |
+|---|---|---|---|
+| GET | `/health` | none | `{status, mode}` |
+| POST | `/api/identify` | `multipart/form-data`, field `file` (JPG/PNG) | `{species, confidence, top5: [{species, confidence}], mock}` |
+| POST | `/api/chat` | JSON `{question}` | `{answer, sources}` (forwarded from the RAG service) |
+| GET | `/api/species` | none | `{species: [...], mock}` (static placeholder list) |
+
+Errors: `400` invalid or empty image, `422` missing field,
+`503` model or RAG service unavailable.
+
 ## 7. Data Flow Diagram
 
 ### 7.1 Vision Data Flow
