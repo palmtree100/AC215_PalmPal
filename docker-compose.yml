@@ -1,6 +1,9 @@
 services:
-  # PostgreSQL Database
+  # PostgreSQL Database (template service; no PalmPal code uses it yet).
+  # Opt-in so `docker compose up` doesn't claim host port 5432:
+  #   docker compose --profile db up postgres
   postgres:
+    profiles: ["db"]
     image: postgres:16-alpine
     container_name: mlops-postgres
     restart: unless-stopped
