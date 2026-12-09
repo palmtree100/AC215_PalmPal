@@ -1,0 +1,47 @@
+# The workloads on kind, the cluster on your laptop: everything in base/, plus local credentials.
+#   - Vertex AI: the service-account key is mounted as the Secret gcp-key (deploy-kind.sh creates it)
+#   - A load balancer: the frontend on a port of every node, which kind.yaml maps to localhost:8090
+# Apply with ../../scripts/deploy-kind.sh, which also builds the images and loads them into the nodes.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: palmpal-app
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: palmpal-app
+resources:
+  - ../base
+# Built on this laptop and copied into the nodes by `kind load`, so there is no registry
+images:
+  - name: palmpal-api-service
+    newTag: local
+  - name: palmpal-rag-api
+    newTag: local
+  - name: palmpal-frontend-app
+    newTag: local
+  - name: palmpal-chromadb
+    newTag: local
+configMapGenerator:
+  - name: api-config
+    behavior: merge
+    literals:
+      - RAG_API_URL=http://rag-api:8080/api/chat
+generatorOptions:
+  disableNameSuffixHash: true
+patches:
+  - path: rag-api-patch.yaml
+  - target: { kind: Service, name: api-service }
+    patch: |
+      - op: add
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30080
+  - target: { kind: Service, name: frontend-react }
+    patch: |
+      - op: add
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30090

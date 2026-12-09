@@ -6,8 +6,8 @@ export MSYS_NO_PATHCONV=1
 
 # Set variables  
 # export GCP_PROJECT="ac215-project" # CHANGE TO YOUR PROJECT ID
-export GCP_PROJECT="e115-508704" # CHANGE TO YOUR PROJECT ID
-export GOOGLE_APPLICATION_CREDENTIALS="/secrets/llm-service-account.json"
+export GCP_PROJECT="palmpal-514210"
+export GOOGLE_APPLICATION_CREDENTIALS="/secrets/palmpal-sa.json"
 # export IMAGE_NAME="palmpal-cli"
 export IMAGE_NAME="llm-rag-cli"
 

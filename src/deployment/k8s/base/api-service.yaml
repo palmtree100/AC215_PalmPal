@@ -1,0 +1,80 @@
+# PalmPal's stateless FastAPI gateway: palm-image inference and a proxy to the RAG service.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: api-service # deploy-k8s.sh adds the Workload Identity annotation; deploy_k8s binds this name
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+data:
+  RAG_API_URL: http://rag-api:8080/api/chat
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-service
+  labels: { app: api-service }
+spec:
+  # No `replicas`: the HPA owns it. Writing it here would knock a scaled-out API back down to that
+  # number on every `kubectl apply`.
+  selector:
+    matchLabels: { app: api-service } # the glue: the Service uses the same label
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } # a new pod is ready before an old one leaves
+  template:
+    metadata:
+      labels: { app: api-service }
+    spec:
+      securityContext:
+        fsGroup: 10001
+      serviceAccountName: api-service
+      terminationGracePeriodSeconds: 150 # the preStop sleep, then up to 120 s for answers in progress
+      containers:
+        - name: api-service
+          image: palmpal-api-service # pinned to the pushed image by deploy-k8s.sh
+          ports: [{ name: http, containerPort: 8000 }]
+          envFrom:
+            - configMapRef: { name: api-config }
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { cpu: "1500m", memory: 2Gi }
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            # Keep serving while Google's load balancer detaches the pod, which can take well over
+            # 15 s. Without this, a rolling update drops requests.
+            preStop:
+              sleep: { seconds: 30 }
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-service # the frontend calls http://api-service:8000
+spec:
+  selector: { app: api-service }
+  ports: [{ name: http, port: 8000, targetPort: http }]

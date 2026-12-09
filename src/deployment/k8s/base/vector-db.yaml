@@ -1,0 +1,65 @@
+# Chroma serves PalmPal's prebuilt snapshot. The init container copies the image's
+# database into the persistent volume before Chroma starts.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vector-db
+  labels: { app: vector-db }
+spec:
+  serviceName: vector-db
+  replicas: 1
+  selector:
+    matchLabels: { app: vector-db }
+  template:
+    metadata:
+      labels: { app: vector-db }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+      initContainers:
+        - name: restore-palm-snapshot
+          image: palmpal-chromadb
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              source_version="$(cat /data/.snapshot-version)"
+              target_version="$(cat /persist/.snapshot-version 2>/dev/null || true)"
+              if [ "${source_version}" != "${target_version}" ]; then
+                find /persist -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+                cp -a /data/. /persist/
+                chmod -R g+rwX /persist
+              fi
+          volumeMounts:
+            - { name: data, mountPath: /persist }
+      containers:
+        - name: vector-db
+          image: palmpal-chromadb
+          ports: [{ name: http, containerPort: 8000 }]
+          env:
+            - name: ANONYMIZED_TELEMETRY
+              value: "FALSE"
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          readinessProbe:
+            httpGet: { path: /api/v2/heartbeat, port: http }
+            periodSeconds: 5
+          volumeMounts:
+            - { name: data, mountPath: /data }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 5Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vector-db # the name the RAG API calls: http://vector-db:8000
+spec:
+  selector: { app: vector-db }
+  ports: [{ name: http, port: 8000, targetPort: http }]

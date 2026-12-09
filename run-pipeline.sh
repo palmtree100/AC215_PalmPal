@@ -30,14 +30,14 @@ should_run_rag() {
   case "$RUN_RAG" in
     false) return 1 ;;
     true)  return 0 ;;
-    *)     [ -f secrets/llm-service-account.json ] ;;   # auto
+    *)     [ -f secrets/palmpal-sa.json ] ;;   # auto
   esac
 }
 if should_run_rag; then
   # chromadb is started automatically (rag-cli depends_on chromadb)
   docker compose run --rm rag-cli python cli.py --chunk --embed --load --chunk_type "$CHUNK_TYPE"
 else
-  echo "    skipped — no GCP key at secrets/llm-service-account.json (set RUN_RAG=true to force)"
+  echo "    skipped — no GCP key at secrets/palmpal-sa.json (set RUN_RAG=true to force)"
 fi
 
 echo "==> Pipeline complete. Model + metrics in ./models/; RAG vectors in ChromaDB."

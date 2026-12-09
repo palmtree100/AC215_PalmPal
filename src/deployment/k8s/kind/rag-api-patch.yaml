@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-api
+spec:
+  template:
+    spec:
+      containers:
+        - name: rag-api
+          env:
+            - name: GCP_PROJECT
+              valueFrom:
+                configMapKeyRef:
+                  name: gcp-settings
+                  key: GCP_PROJECT
+            - name: GCP_LOCATION
+              valueFrom:
+                configMapKeyRef:
+                  name: gcp-settings
+                  key: GCP_LOCATION
+            - name: GOOGLE_APPLICATION_CREDENTIALS
+              value: /secrets/key.json
+          volumeMounts:
+            - { name: gcp-key, mountPath: /secrets, readOnly: true }
+      volumes:
+        - name: gcp-key
+          secret: { secretName: gcp-key }

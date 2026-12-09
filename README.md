@@ -181,7 +181,7 @@ docker compose run --rm model-training         # train (CPU in the container)
 |---|---|---|
 | `.env` | Settings read by the containers; `docker compose` stops if it is missing | `cp .env.example .env`, then set `GCP_PROJECT_ID` |
 | Vision model | The trained checkpoint is not stored in git (16 MB binary) | `gcloud storage cp -r gs://palmpal-bucket/model/vertex_ft_efficientnet_b0_uf16_n400_v2 models/v2/` (team members can also use the shared Drive copy) |
-| GCP service-account key (chat only) | rag-api calls Gemini on Vertex AI | Put the JSON key in `secrets/` (gitignored) as `secrets/llm-service-account.json`, or set `GOOGLE_APPLICATION_CREDENTIALS=/secrets/<file>.json` in `.env` |
+| GCP service-account key (chat only) | rag-api calls Gemini on Vertex AI | Put the JSON key in `secrets/` (gitignored) as `secrets/palmpal-sa.json`, or set `GOOGLE_APPLICATION_CREDENTIALS=/secrets/<file>.json` in `.env` |
 | RAG index (chat only) | ChromaDB starts empty | Build it once: see [Index the RAG corpus](#index-the-rag-corpus) |
 
 **Start everything with one command:**

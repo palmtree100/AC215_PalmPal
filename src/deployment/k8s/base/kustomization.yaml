@@ -1,0 +1,18 @@
+# The PalmPal workloads, the same on every cluster. Each cluster adds its own pieces on top:
+#   ../gke/   the Gateway, Google's load balancer. ../../scripts/deploy-k8s.sh adds your project's
+#             settings and the images pushed by deploy_images, then runs `kubectl apply -k`.
+#   ../kind/  a stand-in for Cloud Storage, the API's key and a port on your laptop:
+#             ../../scripts/deploy-kind.sh
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: palmpal-app
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: palmpal-app
+resources:
+  - namespace.yaml
+  - vector-db.yaml
+  - api-service.yaml
+  - rag-service.yaml
+  - hpa.yaml
+  - frontend-react.yaml

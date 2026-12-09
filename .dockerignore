@@ -41,6 +41,14 @@ docs/
 # CI/CD
 .github/
 
+# Credentials and local deployment state
+secrets/
+**/secrets/
+src/deployment/.local/
+src/deployment/docker-config/
+src/deployment/pulumi-plugins/
+src/rag-service/docker-volumes/
+
 # Docker
 Dockerfile*
 docker-compose*.yml
@@ -58,11 +66,13 @@ models/*
 !models/v2/
 models/v2/*
 !models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/
+!models/v2/vertex_arch_convnext_tiny_n400_v2/
 *.h5
 *.pkl
 *.pt
 *.pth
 !models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt
+!models/v2/vertex_arch_convnext_tiny_n400_v2/model.pt
 
 # Logs
 *.log

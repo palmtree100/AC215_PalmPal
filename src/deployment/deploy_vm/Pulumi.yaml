@@ -1,0 +1,6 @@
+name: palmpal-app-vm
+description: One VM running the PalmPal containers - the manual deployment, automated
+runtime:
+  name: python
+  options:
+    virtualenv: /opt/venv

@@ -39,14 +39,14 @@ about palm trees. It has two command-line workflows:
 - Docker with Docker Compose
 - A Google Cloud project with Vertex AI enabled and permission to use the
   Gemini embedding and generative models
-- A service-account key at `../secrets/llm-service-account.json`, relative to
+- A service-account key at `../secrets/palmpal-sa.json`, relative to
   this directory
 
 The Docker Compose CLI service mounts the sibling `secrets` directory at
 `/secrets` and this project directory at `/app`. Before starting the container,
 edit `docker-shell.sh` and set `GCP_PROJECT` to your Google Cloud project ID.
 Keep `GOOGLE_APPLICATION_CREDENTIALS` set to
-`/secrets/llm-service-account.json` and `IMAGE_NAME` set to `llm-rag-cli`.
+`/secrets/palmpal-sa.json` and `IMAGE_NAME` set to `llm-rag-cli`.
 
 ## Start the services and CLI shell
 
@@ -74,7 +74,7 @@ same Git Bash/WSL shell, then start the service:
 
 ```bash
 export GCP_PROJECT="your-google-cloud-project"
-export GOOGLE_APPLICATION_CREDENTIALS="/secrets/llm-service-account.json"
+export GOOGLE_APPLICATION_CREDENTIALS="/secrets/palmpal-sa.json"
 docker compose up -d rag-api
 ```
 

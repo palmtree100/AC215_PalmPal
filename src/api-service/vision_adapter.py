@@ -14,7 +14,8 @@ from PIL import Image, UnidentifiedImageError
 
 
 # MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/efficientnetb0_imagenet_n0_uf0"))
-MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2"))
+# MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2"))
+MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/v2/vertex_arch_convnext_tiny_n400_v2"))
 
 
 @lru_cache(maxsize=1)
@@ -51,16 +52,19 @@ def predict_palm(image_bytes: bytes):
     if not image_bytes:
         raise ValueError("The uploaded image is empty.")
 
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as image:
+            if image.format not in ("JPEG", "PNG"):
+                raise ValueError("Please upload a JPG or PNG image.")
+            image.load()
+            image = image.convert("RGB")
+    except (UnidentifiedImageError, OSError) as exc:
+        raise ValueError("The uploaded file is not a valid image.") from exc
+
     import torch
 
     model, preprocess, classes = load_vision_model()
-
-    try:
-        with Image.open(io.BytesIO(image_bytes)) as image:
-            image = image.convert("RGB")
-            batch = preprocess(image).unsqueeze(0)
-    except (UnidentifiedImageError, OSError) as exc:
-        raise ValueError("The uploaded file is not a valid image.") from exc
+    batch = preprocess(image).unsqueeze(0)
 
     with torch.inference_mode():
         probabilities = model(batch).softmax(dim=1)[0]

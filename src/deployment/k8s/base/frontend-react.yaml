@@ -1,0 +1,38 @@
+# PalmPal's Streamlit UI. Two replicas, so it keeps loading whatever happens to a node.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-react
+  labels: { app: frontend-react }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: frontend-react }
+  template:
+    metadata:
+      labels: { app: frontend-react }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: frontend-react
+          image: palmpal-frontend-app # pinned by deploy-k8s.sh
+          ports: [{ name: http, containerPort: 8501 }]
+          env:
+            - name: PALMPAL_API_URL
+              value: http://api-service:8000
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          readinessProbe:
+            httpGet: { path: /_stcore/health, port: http }
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-react
+spec:
+  selector: { app: frontend-react }
+  ports: [{ name: http, port: 8501, targetPort: http }]

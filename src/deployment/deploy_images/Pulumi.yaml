@@ -1,0 +1,6 @@
+name: palmpal-app-images
+description: Builds the PalmPal images and pushes them to Artifact Registry
+runtime:
+  name: python
+  options:
+    virtualenv: /opt/venv

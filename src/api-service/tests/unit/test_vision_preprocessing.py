@@ -50,6 +50,12 @@ class VisionAdapterTests(unittest.TestCase):
         with self.loader, self.assertRaisesRegex(ValueError, "not a valid image"):
             vision_adapter.predict_palm(b"not an image")
 
+    def test_unsupported_image_format(self):
+        image_bytes = io.BytesIO()
+        Image.new("RGB", (32, 48), color="green").save(image_bytes, format="GIF")
+        with self.assertRaisesRegex(ValueError, "JPG or PNG"):
+            vision_adapter.predict_palm(image_bytes.getvalue())
+
     def test_missing_checkpoint(self):
         vision_adapter.load_vision_model.cache_clear()
         with tempfile.TemporaryDirectory() as directory:

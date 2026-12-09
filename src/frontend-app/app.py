@@ -4,6 +4,7 @@ import time
 
 import streamlit as st
 from PIL import Image, UnidentifiedImageError
+from requests.exceptions import HTTPError
 from api_client import identify_palm, ask_palmpal
 
 
@@ -204,6 +205,15 @@ elif page == "📷 Identify a Palm":
                             "No predictions were returned. "
                             "Please try another image."
                         )
+
+                except HTTPError as exc:
+                    try:
+                        detail = exc.response.json().get("detail")
+                    except (AttributeError, ValueError):
+                        detail = None
+                    st.error(
+                        f"Image identification failed: {detail or exc}"
+                    )
 
                 except Exception:
                     st.error(

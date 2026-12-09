@@ -1,0 +1,64 @@
+# PalmPal on one VM. setup-vm.sh builds these images from this repository.
+name: palmpal
+
+services:
+  vector-db:
+    build:
+      context: ../../rag-service
+      dockerfile: Dockerfile.chroma
+    image: palmpal-chromadb
+    environment:
+      IS_PERSISTENT: "TRUE"
+      PERSIST_DIRECTORY: /data
+      ANONYMIZED_TELEMETRY: "FALSE"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v2/heartbeat')"]
+      interval: 5s
+      retries: 30
+    restart: always
+
+  rag-api:
+    build:
+      context: ../../rag-service
+      dockerfile: Dockerfile.api
+    image: palmpal-rag-api
+    environment:
+      GCP_PROJECT: ${GCP_PROJECT:?}
+      GCP_LOCATION: ${GCP_LOCATION:-global}
+      CHROMADB_HOST: vector-db
+      CHROMADB_PORT: "8000"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 5s
+      retries: 30
+    depends_on:
+      vector-db: { condition: service_healthy }
+    restart: always
+
+  api-service:
+    build:
+      context: ../../..
+      dockerfile: src/api-service/Dockerfile.cloud_run
+    image: palmpal-api-service
+    environment:
+      RAG_API_URL: http://rag-api:8080/api/chat
+    depends_on:
+      rag-api: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 30
+    restart: always
+
+  frontend-react:
+    build:
+      context: ../../frontend-app
+      dockerfile: Dockerfile
+    image: palmpal-frontend-app
+    environment:
+      PALMPAL_API_URL: http://api-service:8000
+    ports:
+      - 80:8501
+    depends_on:
+      api-service: { condition: service_healthy }
+    restart: always

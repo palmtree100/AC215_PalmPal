@@ -1,0 +1,6 @@
+config:
+#   gcp:project: ac215-project
+#  security:app_service_account_email: gcp-service@ac215-project.iam.gserviceaccount.com
+  gcp:project: palmpal-514210
+  security:app_service_account_email: palmpal-sa-runtime@palmpal-514210.iam.gserviceaccount.com
+encryptionsalt: v1:tasI7sJE+m8=:v1:1Be4UZQBxgld+Q77:PbY998wxqLkaZJz3xNR6Ynes5TlcfQ==
