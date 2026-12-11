@@ -58,4 +58,4 @@ omit = ["tests/*", ".venv/*"]
 [tool.coverage.report]
 show_missing = true
 # Coverage floor (MS4 requires >= 50% for backend code): a run with --cov fails below it.
-fail_under = 50
+fail_under = 70

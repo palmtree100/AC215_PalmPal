@@ -55,4 +55,4 @@ omit = ["tests/*", ".venv/*", "vertex/package/trainer/train.py", "gcs_utils.py"]
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 50
+fail_under = 70

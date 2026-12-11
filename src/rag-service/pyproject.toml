@@ -35,3 +35,11 @@ addopts = "--strict-markers -ra"
 markers = [
     "integration: API and RAG orchestration with external services mocked",
 ]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", ".venv/*"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 70
