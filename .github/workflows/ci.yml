@@ -1,7 +1,8 @@
-# PalmPal CI: lint -> build -> unit -> integration (+ coverage) -> system tests.
-# Runs on every push and pull request, on every branch (including milestone4).
+# PalmPal CI/CD: lint -> build -> unit -> integration (+ coverage) -> system tests,
+# then, on a push to main only, deploy to GKE (deploy.yml).
+# Runs on every push and pull request, on every branch.
 # Follows the pipeline from L21: Prep (lint) -> Cook (build) -> Taste (unit, then
-# integration, then end-to-end). Deployment (CD) is not part of this workflow.
+# integration, then end-to-end) -> Serve (deploy).
 
 name: CI
 
@@ -10,10 +11,11 @@ on:
   pull_request:
   workflow_dispatch:  # "Run workflow" button on the Actions tab
 
-# A newer push to the same branch cancels the older, still-running pipeline.
+# A newer push to the same branch cancels the older, still-running pipeline,
+# except on main, where a run may be deploying.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -154,3 +156,12 @@ jobs:
         run: |
           docker rm -f api fake-rag || true
           docker network rm palmpal-ci || true
+
+  # ------------------------------------------------ 4. Serve: deploy (main only)
+  deploy:
+    name: Deploy to GKE
+    needs: [lint, pipeline-services, api-service]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/deploy.yml
+    secrets:
+      GCP_DEPLOY_SA_KEY: ${{ secrets.GCP_DEPLOY_SA_KEY }}
