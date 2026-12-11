@@ -1,7 +1,8 @@
-# PalmPal — Testing and Continuous Integration
+# PalmPal — Testing, CI and CD
 
 This document describes how PalmPal is tested: the tools we use, what each test suite
-covers, how GitHub Actions runs the tests on every push, and how to run every suite by hand.
+covers, how GitHub Actions runs the tests on every push and deploys to GKE on every merge to
+`main`, which code is not tested, and how to run every suite by hand.
 Manual (exploratory) testing of the user interface is documented separately in
 [Frontend Testing](FRONTEND_TESTING.md).
 
@@ -9,29 +10,30 @@ Manual (exploratory) testing of the user interface is documented separately in
 
 | Service | Unit | Integration | System | Coverage | Runs in CI as |
 |---|---:|---:|---:|---:|---|
-| `api-service` (FastAPI gateway + vision model) | 36 | 5 | 6 | **100%** | inside its production Docker image |
-| `frontend-app` (Streamlit UI) | 33 | 4 | — | **99%** | `uv` job |
+| `api-service` (FastAPI gateway + vision model) | 37 | 5 | 6 | **100%** | inside its production Docker image |
+| `frontend-app` (Streamlit UI) | 33 | 4 | — | **98%** | `uv` job |
 | `data-collector` (iNaturalist download) | 46 | 1 | — | **99%** | `uv` job |
 | `data-processor` (cleaning, splits, dataset versions) | 66 | 1 | — | **99%** | `uv` job |
 | `model-training` (training, evaluation, pipeline steps) | 66 | 11 | — | **97%** | `uv` job |
 | `rag-service` (RAG API, chunking, retrieval) | 57 | 1 | — | **93%** | `uv` job |
-| **Total** | **304** | **23** | **6** | | **333 tests** |
+| **Total** | **305** | **23** | **6** | | **334 tests** |
 
 Coverage is the share of each service's code lines executed by its tests (tests excluded).
-The milestone requires **≥ 50% for API/backend code**; every suite except `rag-service`
-enforces a 50% floor, so CI fails if coverage drops below it.
+Milestone 5 requires **≥ 70% line coverage for API/backend code**. Every suite, including
+`rag-service`, enforces a 70% floor (`fail_under = 70`), so CI fails if coverage drops below
+it. The code that is not covered is listed in [Section 10](#10-what-is-not-tested).
 
 ## 2. Tools
 
 | Tool | What we use it for |
 |---|---|
 | **pytest** | Test runner for every service. Fixtures (`conftest.py`), `monkeypatch`, and `@pytest.mark.parametrize` to run one test over many inputs. |
-| **pytest-cov** (coverage.py) | Coverage measurement and the 50% floor (`fail_under = 50` in each `pyproject.toml`). |
+| **pytest-cov** (coverage.py) | Coverage measurement and the 70% floor (`fail_under = 70` in each `pyproject.toml`). |
 | **FastAPI `TestClient`** | Calls the API's routes in-process, without starting a server. |
 | **Streamlit `AppTest`** | Runs `app.py` headless and drives it like a user: sidebar navigation, file upload, button clicks, chat input. |
 | **Flake8** | Linting (style errors, unused imports, undefined names). Settings in [`.flake8`](../../.flake8). |
 | **pre-commit** | Optional local hooks before each commit: YAML check, merge-conflict markers, large files, **private-key detection**, Flake8. Config: [`.pre-commit-config.yaml`](../../.pre-commit-config.yaml). |
-| **GitHub Actions** | Runs lint, build and all test suites on every push and pull request. Workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). |
+| **GitHub Actions** | Runs lint, build and all test suites on every push and pull request, and deploys to GKE after a merge to `main`. Workflows: [`ci.yml`](../../.github/workflows/ci.yml), [`deploy.yml`](../../.github/workflows/deploy.yml). |
 | **Docker** | Builds the API's production image in CI and runs the system tests against it. |
 | **uv** | Installs each service's exact locked dependencies (`uv.lock`) for local and CI test runs. |
 
@@ -87,27 +89,43 @@ Many tests are parametrized: one test function runs once per row of inputs, for 
 the five `slugify` cases, four dataset sizes for every split guarantee, and the five ways
 `extend.verify()` must fail.
 
-## 5. Continuous integration (GitHub Actions)
+## 5. Continuous integration and deployment (GitHub Actions)
 
 The workflow runs on **every push and pull request, on every branch**, and can be started
-by hand from the Actions tab. A newer push to the same branch cancels the older run.
+by hand from the Actions tab. A newer push to the same branch cancels the older run (except
+on `main`, where a run may be deploying).
 
 ```
 lint (Flake8)
- ├─ api-service ─ build production image → unit → integration + coverage → system tests
- ├─ tests (frontend-app | data-collector | data-processor | model-training) ─ unit → integration + coverage
- └─ rag-service ─ unit → integration tests
+ ├─ api-service ─ build production image → unit → integration + coverage → system tests ─┐
+ └─ tests (frontend-app | data-collector | data-processor | model-training | rag-service)  ─┤
+        unit → integration + coverage                                                     │
+                                                    push to main only: deploy to GKE ◀────┘
 ```
 
 - **Lint** runs first; every other job waits for it.
 - **api-service** builds the production Docker image once and tests that same image. A copy of the image with pytest added runs the unit and integration tests. For the system tests, the **unmodified production image** is started next to a stand-in RAG container on a private Docker network, with the tiny checkpoint mounted, and the system tests call it over HTTP.
 - The other services run in parallel (a matrix job), each installed from its own lockfile.
-- The RAG service runs its unit and API-to-RAG integration tests in a separate `uv` job.
 - Each step runs only if the previous one passed: unit, then integration, then system.
-- **Coverage**: the API, frontend and pipeline jobs print a coverage report, fail below 50%, and add a coverage table to the run's summary page. RAG also reports combined unit/integration coverage (93%) without a coverage floor. The API's HTML/XML coverage report is uploaded as a downloadable artifact.
-- Typical run time: about 2–3½ minutes.
+- **Coverage**: every job prints a coverage report, fails below 70%, and adds a coverage table to the run's summary page. The API's HTML/XML coverage report is uploaded as a downloadable artifact.
+- **Integration tests on every pull request**: the workflow runs on `pull_request`, so every PR runs every unit and integration test, plus the API's system tests against its container.
+- Typical run time: about 2½ minutes for CI; a deploy adds the image builds and the rollout.
 
-Deployment (CD) is not part of this workflow.
+### Continuous deployment
+
+After lint and every test job pass on a **push to `main`** (i.e. a merged pull request),
+`ci.yml` calls [`deploy.yml`](../../.github/workflows/deploy.yml), which runs the same tooling
+as a manual deploy from [`src/deployment`](../../src/deployment/README.md):
+
+1. Log in to Google Cloud as the deployment service account (repository secret `GCP_DEPLOY_SA_KEY`).
+2. Fetch the inputs that are not in git: the selected model checkpoint and the ChromaDB snapshot.
+3. Pulumi `deploy_images` builds and pushes every image whose inputs changed (images are
+   content-tagged, so unchanged services keep their tag and their running pods).
+4. `scripts/deploy-k8s.sh` pins those images, applies the Kubernetes manifests to the GKE
+   cluster, and waits for every rollout and the load balancer.
+
+Deploys never run in parallel and are never cancelled halfway. The workflow can also be
+started by hand (Actions → *Deploy to GKE* → *Run workflow*).
 
 ## 6. Running the tests manually
 
@@ -171,6 +189,30 @@ The first request took about 6 s (model loading); later requests took about 40�
 - **The real model is not used in CI**: its checkpoint is not stored in git. CI tests the same loading and prediction code with a tiny checkpoint; the real model is checked manually (Section 8).
 - `AppTest` checks the page's content and behaviour, not its visual layout; layout and responsiveness are covered by the manual tests in [Frontend Testing](FRONTEND_TESTING.md).
 
+
+## 10. What is not tested
+
+Coverage measures lines. Every function with logic is covered; the lines that are not are
+listed below, grouped by why. Generated from the coverage reports of all six suites.
+
+| Service | Module | Not covered | Why |
+|---|---|---|---|
+| `api-service` | — | nothing (100%) | |
+| `frontend-app` | `app.py` | the fallback when an API error body has no readable `detail` (2 lines); one demo-mode warning | Rare error path; the demo warning only shows for mock responses |
+| `data-collector` | `collect.py` | `download_species`: early `break` when a page has no photos; the `__main__` entry point | Entry point; the early-exit branch needs an empty iNaturalist page |
+| `data-processor` | `process.py`, `extend.py`, `pipeline_preprocess.py` | `main()`'s cleanup of an old output folder; the `__main__` entry points | Entry points (the logic they call is tested) |
+| `model-training` | `train.py` | the "W&B / scikit-learn not installed" fallbacks; one branch in `set_trainability`; the `__main__` entry point | Optional-dependency fallbacks; both packages are always installed |
+| | `plot_benchmark.py` | `baseline_line` and the script's top-level plot calls | Plot styling only; the data behind the plots is tested |
+| | `evaluate.py`, `pipeline_train.py`, `pipeline_evaluate.py`, `summarize_benchmark.py`, `vertex/package/trainer/task.py` | the `__main__` entry points | Entry points |
+| `rag-service` | `cli.py` | the command-line parser (`argparse` setup, ~50 lines); the recursive-split branch of `chunk`; the `GCP_PROJECT` check; one error path in `generate_text_embeddings`; the "collection deleted" message in `load` | The CLI is run by hand to build the index; its functions are tested directly |
+| | `cli-images.py` | the command-line parser | Same as above |
+| | `semantic_splitter.py` | rare branches of `_calculate_breakpoint_threshold`, `_threshold_from_clusters` and `split_text` | Edge cases of the breakpoint search |
+
+**Not covered by a coverage floor at all:** `src/deployment` (Pulumi programs and shell
+scripts; exercised by every deploy and by `scripts/verify-kind.sh`) and `src/ml-workflow`
+(the Vertex pipeline definition; exercised by every pipeline run). `src/mcp-service` is an
+empty placeholder.
+
 ---
 
-PalmPal — Milestone 4
+PalmPal — Milestone 5
