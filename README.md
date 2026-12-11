@@ -34,6 +34,126 @@ with per-container dependencies managed by **`uv`**.
 
 ---
 
+## Milestone 5: what's new
+
+| Deliverable | Where |
+|---|---|
+| **Kubernetes deployment** on GKE: four services behind one load balancer, API autoscaling, infrastructure as code (Pulumi) | [Deploy to GKE](#deploy-to-gke), [src/deployment](src/deployment/README.md) |
+| **CI/CD** with GitHub Actions: lint and tests on every push and pull request; deploy to GKE on every merge to `main` | [Continuous integration and deployment](#continuous-integration-and-deployment), [ci.yml](.github/workflows/ci.yml), [deploy.yml](.github/workflows/deploy.yml) |
+| **Tests and coverage**: 357 tests across seven services, 93–100% line coverage (CI fails below 70%), and a list of what is not tested | [docs/ms4/TESTING.md](docs/ms4/TESTING.md) |
+| **ML workflow**: Vertex AI pipeline (preprocess → train on a T4 → evaluate with a quality gate → report metrics), now with its own tests | [src/ml-workflow](src/ml-workflow/README.md) |
+<!-- TODO before merging to main: add rows for the new frontend (Aljazi), the blog post link,
+     and automated retraining once it exists; add the public app URL and QR code below. -->
+
+### Prerequisites
+
+**To use the deployed app:** a web browser. The address is printed by `deploy-k8s.sh` and on
+the summary page of every deploy run (Actions → *Deploy to GKE*).
+
+**To deploy it yourself:**
+- **Docker Desktop**, running. Everything else (gcloud, kubectl, kind, Pulumi) is bundled in
+  the deployment container, `src/deployment/docker-shell.sh`.
+- A Google Cloud project (ours is `palmpal-514210`) with the Vertex AI, Kubernetes Engine,
+  Artifact Registry and Compute Engine APIs enabled.
+- The **deployment service-account key** at `secrets/palmpal-sa.json` (gitignored; never
+  commit it). The pods themselves use Workload Identity, so no key is stored in the cluster.
+- Two inputs that are not in git:
+  - the model checkpoint named in [`selected_model/selected_model_name.txt`](selected_model/selected_model_name.txt),
+    under `models/` (download it from `gs://palmpal-bucket/model/<run>/model.pt`);
+  - the ChromaDB snapshot in `src/rag-service/docker-volumes/chromadb` (build it with
+    [Index the RAG corpus](#index-the-rag-corpus), or copy it from `gs://palmpal-bucket/rag/chromadb`).
+
+### Deploy to GKE
+
+From the repository root:
+```bash
+cd src/deployment
+./docker-shell.sh            # starts the deployment container; the commands below run inside it
+
+cd /app/deploy_base   && pulumi stack select dev --create && pulumi up --stack dev -y   # static IP, Artifact Registry, chat bucket
+cd /app/deploy_images && pulumi stack select dev --create && pulumi up --stack dev -y   # build + push images (only the changed ones)
+cd /app/deploy_k8s    && pulumi stack select dev --create && pulumi up --stack dev -y   # GKE cluster, 3 × e2-standard-2 (about 11 min)
+cd /app && ./scripts/deploy-k8s.sh                                                       # apply the manifests, wait, print the app URL
+```
+Pulumi keeps its state in `gs://pulumi-state-bucket-palmpal`. Image tags are a hash of each
+service's files, so a redeploy only rebuilds and restarts the services that changed.
+Local Kubernetes (kind), step-by-step notes and teardown: [src/deployment/README.md](src/deployment/README.md).
+
+What runs in the cluster (namespace `palmpal-app`):
+
+| Workload | Replicas | Does |
+|---|---|---|
+| `frontend-react` | 2 | Web UI (the Streamlit `frontend-app` image) |
+| `api-service` | 2–6, autoscaled at 70% CPU | Vision model (`/api/identify`) and chat proxy (`/api/chat`) |
+| `rag-api` | 1 | Retrieval from ChromaDB + answers from Gemini on Vertex AI |
+| `vector-db` | 1 (StatefulSet with a persistent volume) | ChromaDB |
+
+A Gateway (one Google Cloud load balancer on a static IP) sends `/api/*` to `api-service` and
+everything else to the frontend.
+
+**Scaling:**
+```bash
+kubectl -n palmpal-app get pods,hpa -w                                  # watch in a second terminal
+kubectl -n palmpal-app scale deployment/frontend-react --replicas=4      # manual scaling
+./scripts/load.sh 1000 8 <app-address>                                  # load on /api/identify: the autoscaler adds api-service pods
+```
+
+**Tear down** (the cluster and load balancer cost money while they exist):
+`cd /app && ./scripts/destroy-k8s.sh`.
+
+### Continuous integration and deployment
+
+```
+every push / pull request:  lint ─▶ tests for all 7 services (unit ─▶ integration ─▶ API system tests), ≥ 70% coverage
+merge to main:              ... all of the above ─▶ build changed images (Pulumi) ─▶ roll out to GKE
+```
+Details: [docs/ms4/TESTING.md](docs/ms4/TESTING.md), Section 5.
+
+**Continuous deployment needs three things once:**
+1. A repository secret `GCP_DEPLOY_SA_KEY` (Settings → Secrets and variables → Actions)
+   holding a JSON key of the deployment service account, `palmpal-sa@palmpal-514210`. Make a
+   separate key for GitHub so it can be revoked on its own.
+2. The selected model at `gs://palmpal-bucket/model/<run>/model.pt`, where `<run>` is the
+   folder named in `selected_model/selected_model_name.txt`.
+3. The ChromaDB snapshot at `gs://palmpal-bucket/rag/chromadb/`.
+
+### Usage
+
+Open the app's address in a browser:
+- **Identify a Palm:** upload a photo; PalmPal shows the most likely species, its confidence
+  and the top 5.
+- **Ask PalmPal:** ask a question in plain language; the answer cites the reference documents
+  it came from.
+
+The API is served at the same address:
+```bash
+curl -X POST http://<app-address>/api/identify -F "file=@my_palm.jpg"
+curl -X POST http://<app-address>/api/chat -H "Content-Type: application/json" \
+  -d '{"question": "How cold-hardy is the Chusan palm?"}'
+```
+To run everything on a laptop instead, see [Run the app](#run-the-app) (Docker Compose) or
+the kind instructions in [src/deployment/README.md](src/deployment/README.md).
+
+### Known issues and limitations
+
+- **HTTP only:** the app is served on the load balancer's IP address, without a domain name or HTTPS.
+- **Served model:** the app serves the checkpoint named in `selected_model/selected_model_name.txt`,
+  currently ConvNeXt-Tiny with a frozen backbone (test macro-F1 0.560). The best benchmark model
+  is EfficientNet-B0 with its top 16 layers fine-tuned (0.614). Changing the served model also
+  means changing the path in `vision_adapter.py`, `Dockerfile.cloud_run`, `prepare-model.sh` and
+  `deploy_images/__main__.py`.
+- **32 species only:** the classifier always answers with one of its 32 species. It does not
+  recognise other palms or photos that are not palms; check the confidence and the top 5.
+- **Chat depends on Vertex AI:** if the RAG service or Gemini fails (for example, out of quota),
+  `/api/chat` returns an error; photo identification keeps working.
+- **Palm Library** is a placeholder page; the botanical library is not built yet.
+- **Static RAG index:** the ChromaDB snapshot is packaged into its image. Updating the documents
+  means rebuilding the index and redeploying.
+- **Manual scaling of `api-service`:** the autoscaler owns its replica count, so `kubectl scale`
+  on it is undone within a minute. Scale the frontend by hand instead, or change the HPA limits.
+- **ML pipeline project:** the Vertex AI pipeline still defaults to the MS3 project (`palmpal`)
+  and its images; set `GCP_PROJECT`, `GCS_BUCKET_URI` and `IMAGE_REPO` to run it elsewhere.
+
 ## Milestone 4: what's new
 
 | Deliverable | Where |
