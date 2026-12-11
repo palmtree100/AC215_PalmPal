@@ -10,7 +10,7 @@
 #   - automatically from ci.yml, after lint + every test job pass, on a push to main
 #   - by hand: Actions tab -> "Deploy to GKE" -> Run workflow (any branch; for testing)
 #
-# One-time setup (see src/deployment/README.md, "Continuous deployment"):
+# One-time setup (see the README, "Milestone 5" -> "Continuous deployment"):
 #   - repository secret GCP_DEPLOY_SA_KEY: JSON key of the deployment service account
 #     (the same account the deployment container uses, secrets/palmpal-sa.json)
 #   - the selected model checkpoint and the ChromaDB snapshot in GCS (not in git)
@@ -42,8 +42,9 @@ env:
   PULUMI_CONFIG_PASSPHRASE: ""
   # The Pulumi programs build from /repo, as inside the deployment container
   PALMPAL_ROOT: /repo
-  # Inputs that are not in git
-  MODEL_BUCKET: gs://palmpal-bucket/models
+  # Inputs that are not in git. Models are stored per run, as in the README's setup table:
+  # gs://palmpal-bucket/model/<run>/model.pt
+  MODEL_BUCKET: gs://palmpal-bucket/model
   CHROMA_SNAPSHOT: gs://palmpal-bucket/rag/chromadb
 
 jobs:
@@ -69,10 +70,11 @@ jobs:
 
       - name: Fetch the selected model and the ChromaDB snapshot
         run: |
-          model="$(tr -d '\r\n' < selected_model/selected_model_name.txt)"
+          model="$(tr -d '\r\n' < selected_model/selected_model_name.txt)"   # v2/<run>/model.pt
+          run="$(basename "$(dirname "${model}")")"
           echo "Selected model: ${model}"
           mkdir -p "models/$(dirname "${model}")"
-          gcloud storage cp "${MODEL_BUCKET}/${model}" "models/${model}"
+          gcloud storage cp "${MODEL_BUCKET}/${run}/$(basename "${model}")" "models/${model}"
           mkdir -p src/rag-service/docker-volumes/chromadb
           gcloud storage rsync --recursive "${CHROMA_SNAPSHOT}" src/rag-service/docker-volumes/chromadb
 
