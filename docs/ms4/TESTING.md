@@ -16,7 +16,8 @@ Manual (exploratory) testing of the user interface is documented separately in
 | `data-processor` (cleaning, splits, dataset versions) | 66 | 1 | — | **99%** | `uv` job |
 | `model-training` (training, evaluation, pipeline steps) | 66 | 11 | — | **97%** | `uv` job |
 | `rag-service` (RAG API, chunking, retrieval) | 57 | 1 | — | **93%** | `uv` job |
-| **Total** | **305** | **23** | **6** | | **334 tests** |
+| `ml-workflow` (Vertex AI pipeline definition) | 19 | 4 | — | **99%** | `uv` job |
+| **Total** | **324** | **27** | **6** | | **357 tests** |
 
 Coverage is the share of each service's code lines executed by its tests (tests excluded).
 Milestone 5 requires **≥ 70% line coverage for API/backend code**. Every suite, including
@@ -85,6 +86,8 @@ quality gate, which fails the pipeline if test macro-F1 falls below a threshold.
 
 **rag-service** (Musa): the RAG API routes, text and image retrieval helpers, and the semantic splitter; an integration test exercises the API-to-RAG chat flow.
 
+**ml-workflow**: the compiled Vertex AI pipeline (four steps in order, evaluate scores the trained model on the preprocessed dataset, the quality-gate threshold reaches the evaluate step, only training requests a T4, each step runs the configured image); settings from environment variables; the W&B key read from `~/.netrc`; submitting a run (with the Vertex AI SDK replaced by a fake); the command line; the report-metrics step (with Cloud Storage replaced by a fake); integration: KFP loads the pipeline it compiled, `pipeline.py compile` works end to end, and the committed `palmpal_pipeline.yaml` matches the code.
+
 Many tests are parametrized: one test function runs once per row of inputs, for example
 the five `slugify` cases, four dataset sizes for every split guarantee, and the five ways
 `extend.verify()` must fail.
@@ -98,7 +101,7 @@ on `main`, where a run may be deploying).
 ```
 lint (Flake8)
  ├─ api-service ─ build production image → unit → integration + coverage → system tests ─┐
- └─ tests (frontend-app | data-collector | data-processor | model-training | rag-service)  ─┤
+ └─ tests (frontend-app | data-collector | data-processor | model-training | rag-service | ml-workflow) ─┤
         unit → integration + coverage                                                     │
                                                     push to main only: deploy to GKE ◀────┘
 ```
@@ -124,8 +127,8 @@ as a manual deploy from [`src/deployment`](../../src/deployment/README.md):
 4. `scripts/deploy-k8s.sh` pins those images, applies the Kubernetes manifests to the GKE
    cluster, and waits for every rollout and the load balancer.
 
-Deploys never run in parallel and are never cancelled halfway. The workflow can also be
-started by hand (Actions → *Deploy to GKE* → *Run workflow*).
+Deploys never run in parallel and are never cancelled halfway. Once `deploy.yml` is on `main`,
+a deploy can also be started by hand (Actions → *Deploy to GKE* → *Run workflow*).
 
 ## 6. Running the tests manually
 
@@ -134,7 +137,7 @@ commands start from the repository root.
 
 **Any service (unit + integration, with coverage):**
 ```bash
-cd src/<service>          # api-service | frontend-app | data-collector | data-processor | model-training | rag-service
+cd src/<service>          # api-service | frontend-app | data-collector | data-processor | model-training | rag-service | ml-workflow
 uv sync --extra test
 uv run --extra test python -m pytest --cov
 ```
@@ -159,7 +162,7 @@ API_BASE_URL=http://localhost:8005 uv run --extra test python -m pytest tests/sy
 
 **Lint and pre-commit:**
 ```bash
-uvx flake8@7.3.0 src/api-service src/frontend-app src/data-collector src/data-processor src/model-training
+uvx flake8@7.3.0 src/api-service src/frontend-app src/data-collector src/data-processor src/model-training src/ml-workflow
 uvx pre-commit install            # once per clone: run the hooks before every commit
 uvx pre-commit run --all-files    # run all hooks now
 ```
@@ -193,7 +196,7 @@ The first request took about 6 s (model loading); later requests took about 40�
 ## 10. What is not tested
 
 Coverage measures lines. Every function with logic is covered; the lines that are not are
-listed below, grouped by why. Generated from the coverage reports of all six suites.
+listed below, grouped by why. Generated from the coverage reports of all seven suites.
 
 | Service | Module | Not covered | Why |
 |---|---|---|---|
@@ -207,11 +210,12 @@ listed below, grouped by why. Generated from the coverage reports of all six sui
 | `rag-service` | `cli.py` | the command-line parser (`argparse` setup, ~50 lines); the recursive-split branch of `chunk`; the `GCP_PROJECT` check; one error path in `generate_text_embeddings`; the "collection deleted" message in `load` | The CLI is run by hand to build the index; its functions are tested directly |
 | | `cli-images.py` | the command-line parser | Same as above |
 | | `semantic_splitter.py` | rare branches of `_calculate_breakpoint_threshold`, `_threshold_from_clusters` and `split_text` | Edge cases of the breakpoint search |
+| `ml-workflow` | `pipeline.py` | the `__main__` entry point | Entry point (`main()` is tested) |
 
 **Not covered by a coverage floor at all:** `src/deployment` (Pulumi programs and shell
-scripts; exercised by every deploy and by `scripts/verify-kind.sh`) and `src/ml-workflow`
-(the Vertex pipeline definition; exercised by every pipeline run). `src/mcp-service` is an
-empty placeholder.
+scripts; exercised by every deploy and by `scripts/verify-kind.sh`). The container code that
+the pipeline steps run is tested in `data-processor` and `model-training`. `src/mcp-service`
+is an empty placeholder.
 
 ---
 
