@@ -43,7 +43,8 @@ with per-container dependencies managed by **`uv`**.
 | **Tests and coverage**: 373 tests across seven services, 93–100% line coverage (CI fails below 70%), and a list of what is not tested | [docs/ms4/TESTING.md](docs/ms4/TESTING.md) |
 | **ML workflow**: Vertex AI pipeline (preprocess → train on a T4 → evaluate → report metrics), with its own tests | [src/ml-workflow](src/ml-workflow/README.md) |
 | **Automated retraining with a validation gate**: new training code or a new dataset snapshot on `main` retrains the model on Vertex AI; only a model with test macro-F1 ≥ 0.58 is registered for deployment | [ml-pipeline.yml](.github/workflows/ml-pipeline.yml), [Automated retraining](src/ml-workflow/README.md#automated-retraining-milestone-5) |
-<!-- TODO before merging to main: add rows for the new frontend (Aljazi) and the blog post link. -->
+| **One chat for photos and questions**: attach a palm photo, ask a question, or both; follow-up questions use the conversation and the identified species; light and dark themes | [docs/ms5/UI_IMPLEMENTATION.md](docs/ms5/UI_IMPLEMENTATION.md), [src/frontend-app](src/frontend-app/) |
+<!-- TODO before merging to main: add a row for the blog post link. -->
 
 ### Prerequisites
 
@@ -123,11 +124,13 @@ Automated retraining needs one more secret and one permission: see
 
 ### Usage
 
-Open the app's address in a browser:
-- **Identify a Palm:** upload a photo; PalmPal shows the most likely species, its confidence
-  and the top 5.
-- **Ask PalmPal:** ask a question in plain language; the answer cites the reference documents
-  it came from.
+Open the app's address in a browser. Everything happens in one chat:
+- **Attach a photo** (JPG or PNG, up to 5 MB): PalmPal shows the most likely species, its
+  confidence and the top 5.
+- **Ask a question** in plain language: the answer cites the reference documents it came from.
+- **Do both, or follow up:** a photo with a question gets the identification and then an
+  answer about that species; later questions take the conversation and the identified species
+  into account. **Clear Conversation** in the sidebar starts over.
 
 The API is served at the same address:
 ```bash

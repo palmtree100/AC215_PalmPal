@@ -11,13 +11,13 @@ Manual (exploratory) testing of the user interface is documented separately in
 | Service | Unit | Integration | System | Coverage | Runs in CI as |
 |---|---:|---:|---:|---:|---|
 | `api-service` (FastAPI gateway + vision model) | 37 | 5 | 6 | **100%** | inside its production Docker image |
-| `frontend-app` (Streamlit UI) | 42 | 4 | — | **98%** | `uv` job |
+| `frontend-app` (Streamlit UI) | 41 | 5 | — | **96%** | `uv` job |
 | `data-collector` (iNaturalist download) | 46 | 1 | — | **99%** | `uv` job |
 | `data-processor` (cleaning, splits, dataset versions) | 66 | 1 | — | **99%** | `uv` job |
 | `model-training` (training, evaluation, pipeline steps) | 66 | 11 | — | **97%** | `uv` job |
 | `rag-service` (RAG API, chunking, retrieval) | 57 | 1 | — | **93%** | `uv` job |
 | `ml-workflow` (Vertex AI pipeline definition) | 26 | 4 | — | **99%** | `uv` job |
-| **Total** | **340** | **27** | **6** | | **373 tests** |
+| **Total** | **339** | **28** | **6** | | **373 tests** |
 
 Coverage is the share of each service's code lines executed by its tests (tests excluded).
 Milestone 5 requires **≥ 70% line coverage for API/backend code**. Every suite, including
@@ -31,7 +31,7 @@ it. The code that is not covered is listed in [Section 10](#10-what-is-not-teste
 | **pytest** | Test runner for every service. Fixtures (`conftest.py`), `monkeypatch`, and `@pytest.mark.parametrize` to run one test over many inputs. |
 | **pytest-cov** (coverage.py) | Coverage measurement and the 70% floor (`fail_under = 70` in each `pyproject.toml`). |
 | **FastAPI `TestClient`** | Calls the API's routes in-process, without starting a server. |
-| **Streamlit `AppTest`** | Runs `app.py` headless and drives it like a user: sidebar navigation, file upload, button clicks, chat input. |
+| **Streamlit `AppTest`** | Runs `app.py` headless and drives it like a user: typing in the chat, attaching a photo, button clicks. |
 | **Flake8** | Linting (style errors, unused imports, undefined names). Settings in [`.flake8`](../../.flake8). |
 | **pre-commit** | Optional local hooks before each commit: YAML check, merge-conflict markers, large files, **private-key detection**, Flake8. Config: [`.pre-commit-config.yaml`](../../.pre-commit-config.yaml). |
 | **GitHub Actions** | Runs lint, build and all test suites on every push and pull request, and deploys to GKE after a merge to `main`. Workflows: [`ci.yml`](../../.github/workflows/ci.yml), [`deploy.yml`](../../.github/workflows/deploy.yml). |
@@ -75,8 +75,8 @@ quality gate, which fails the pipeline if test macro-F1 falls below a threshold.
 - System: health, species list, upload → species + ranked top-5, non-image rejected, chat answer, unknown route → 404, against the running container.
 
 **frontend-app** ([`src/frontend-app/tests/`](../../src/frontend-app/tests/))
-- Unit: `api_client.py` (URLs, multipart upload and content types, timeouts, HTTP errors, `PALMPAL_API_URL`); every sidebar page renders; identify flow (the uploaded photo is shown back; valid photo → top-1, confidence and top-5; demo results flagged; no predictions; invalid image rejected before calling the API; backend down → friendly error); chat flow (answer, sources, history, blank question, backend down, clear conversation); the light and dark colour themes (a full palette for each, readable text contrast, no colours hard-coded in `app.py`).
-- Integration: the real page and `api_client` making real HTTP calls to a stand-in API.
+- Unit: `api_client.py` (URLs, multipart upload and content types, timeouts, HTTP errors, `PALMPAL_API_URL`); the chat page renders; a question alone → answer with sources; a photo alone → top-1, confidence and top-5, without calling the RAG API; a photo with a question → identification, then an answer about that species; a photo with "what is this?" → identification only; follow-up questions carry the conversation and the identified species to the RAG API; the photo's thumbnail stays in the conversation; answers with no sources or no text; invalid image rejected before calling the API; no predictions; demo results flagged; vision or RAG backend down → friendly error; blank input; clear conversation; the light and dark colour themes (a full palette for each, readable text contrast, no colours hard-coded in `app.py`).
+- Integration: the real page and `api_client` making real HTTP calls to a stand-in API: identify, chat, photo followed by a question, and a backend error.
 
 **data-collector**: species discovery and ranking, CC-license filter, per-species cap, duplicate and broken photos, paging, manifest writing, command-line flags; integration: a full `collect.py --all` run against the stand-in iNaturalist server, plus an idempotent re-run.
 
@@ -201,7 +201,7 @@ listed below, grouped by why. Generated from the coverage reports of all seven s
 | Service | Module | Not covered | Why |
 |---|---|---|---|
 | `api-service` | — | nothing (100%) | |
-| `frontend-app` | `app.py` | the fallback when an API error body has no readable `detail` (2 lines); one demo-mode warning | Rare error path; the demo warning only shows for mock responses |
+| `frontend-app` | `app.py` | `validate_image`'s three rejections (over 5 MB, not JPEG/PNG, too many pixels); the fallback for an unexpected vision error (2 lines); two demo-mode warnings (live answer and replayed history) | Rare error paths (the general invalid-image path is tested); the demo warnings only show for mock responses |
 | `data-collector` | `collect.py` | `download_species`: early `break` when a page has no photos; the `__main__` entry point | Entry point; the early-exit branch needs an empty iNaturalist page |
 | `data-processor` | `process.py`, `extend.py`, `pipeline_preprocess.py` | `main()`'s cleanup of an old output folder; the `__main__` entry points | Entry points (the logic they call is tested) |
 | `model-training` | `train.py` | the "W&B / scikit-learn not installed" fallbacks; one branch in `set_trainability`; the `__main__` entry point | Optional-dependency fallbacks; both packages are always installed |
