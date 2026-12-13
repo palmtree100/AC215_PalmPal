@@ -69,3 +69,21 @@ spec:
     timeoutSec: 120
     connectionDraining: { drainingTimeoutSec: 60 }
   targetRef: { group: "", kind: Service, name: api-service }
+---
+# Streamlit keeps each browser's session in one pod's memory: the uploaded photo, the image it
+# shows back (served from /media/...), and the chat history. With two frontend replicas, a
+# request that lands on the other pod finds nothing, so the photo preview breaks and uploads can
+# fail. A cookie from the load balancer keeps each browser on the same pod.
+# Streamlit also talks to the browser over one long-lived WebSocket, and the load balancer's
+# timeout is the longest a WebSocket may stay open (default 30 s, which drops the session).
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: frontend-react
+spec:
+  default:
+    timeoutSec: 3600
+    sessionAffinity:
+      type: GENERATED_COOKIE
+      cookieTtlSec: 3600
+  targetRef: { group: "", kind: Service, name: frontend-react }
