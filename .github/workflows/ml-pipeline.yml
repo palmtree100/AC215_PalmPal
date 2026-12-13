@@ -1,0 +1,199 @@
+# PalmPal ML workflow: retrain the palm classifier on Vertex AI, and keep it only if it is good enough.
+#
+#   1. build + push the two pipeline images, if their code changed (content-tagged)
+#   2. run the Vertex AI pipeline (src/ml-workflow/pipeline.py) and wait:
+#        preprocess -> train (T4) -> evaluate -> report-metrics
+#      The evaluate step is the validation gate: the run FAILS if test macro-F1 < MIN_MACRO_F1,
+#      and then nothing below happens.
+#   3. register the passing model in the model bucket the app is deployed from
+#      (gs://palmpal-bucket/model/<run>/), with its test scores
+#
+# Triggers:
+#   - new code: a push to main that changes the training, preprocessing or pipeline code
+#   - new data: a push to main that changes data/manifest.csv or data/species.csv (the dataset
+#     snapshot; upload the new photos first with src/ml-workflow/upload_raw_data.sh)
+#   - by hand: Actions tab -> "ML pipeline (retrain)" -> Run workflow (choose the settings)
+#
+# Training runs in the GCP project that has the data, the images and the T4 quota (`palmpal`);
+# the app runs in `palmpal-514210`. One-time setup: see src/ml-workflow/README.md, "Automated retraining".
+
+name: ML pipeline (retrain)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - data/manifest.csv
+      - data/species.csv
+      - src/ml-workflow/pipeline.py
+      - src/data-processor/*.py
+      - src/data-processor/Dockerfile
+      - src/data-processor/docker-entrypoint.sh
+      - src/data-processor/pyproject.toml
+      - src/data-processor/uv.lock
+      - src/model-training/Dockerfile.gpu
+      - src/model-training/docker-entrypoint.gpu.sh
+      - src/model-training/train.py
+      - src/model-training/evaluate.py
+      - src/model-training/pipeline_train.py
+      - src/model-training/pipeline_evaluate.py
+      - src/model-training/gcs_utils.py
+  workflow_dispatch:
+    inputs:
+      model:
+        description: timm model name
+        default: efficientnet_b0.ra_in1k
+      unfreeze:
+        description: backbone layers to fine-tune (0 = frozen)
+        default: "16"
+      samples_per_class:
+        description: training photos per species
+        default: "400"
+      epochs:
+        description: maximum epochs (early stopping on validation loss)
+        default: "25"
+      min_macro_f1:
+        description: validation gate, minimum test macro-F1
+        default: "0.58"
+
+# One retraining at a time; a newer push waits instead of cancelling a run already on a GPU.
+concurrency:
+  group: ml-pipeline
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Training project (the pipeline's defaults; see pipeline.py)
+  GCP_PROJECT: palmpal
+  GCP_REGION: us-central1
+  GCS_BUCKET_URI: gs://palmpal-image-classifier
+  IMAGE_REPO: us-central1-docker.pkg.dev/palmpal/palmpal-classifier-pipeline
+  # Where passing models go: the bucket deploy.yml takes the served model from
+  MODEL_REGISTRY: gs://palmpal-bucket/model
+  # The production recipe (MS3's best: EfficientNet-B0, top 16 layers fine-tuned, macro-F1 0.614).
+  # The gate sits a few points below it, outside run-to-run noise (about 1 point).
+  MODEL: ${{ inputs.model || 'efficientnet_b0.ra_in1k' }}
+  UNFREEZE: ${{ inputs.unfreeze || '16' }}
+  SAMPLES_PER_CLASS: ${{ inputs.samples_per_class || '400' }}
+  EPOCHS: ${{ inputs.epochs || '25' }}
+  MIN_MACRO_F1: ${{ inputs.min_macro_f1 || '0.58' }}
+
+jobs:
+  retrain:
+    name: Retrain on Vertex AI + validation gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    outputs:
+      run_name: ${{ steps.result.outputs.run_name }}
+      model_uri: ${{ steps.result.outputs.model_uri }}
+      evaluation_uri: ${{ steps.result.outputs.evaluation_uri }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to Google Cloud (training project)
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_TRAIN_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Image tag (hash of everything the two images are built from)
+        id: tag
+        run: |
+          tag="$(cat src/data-processor/*.py src/data-processor/Dockerfile \
+                     src/data-processor/docker-entrypoint.sh src/data-processor/pyproject.toml \
+                     src/data-processor/uv.lock src/model-training/Dockerfile.gpu \
+                     src/model-training/docker-entrypoint.gpu.sh src/model-training/train.py \
+                     src/model-training/evaluate.py src/model-training/pipeline_train.py \
+                     src/model-training/pipeline_evaluate.py src/model-training/gcs_utils.py \
+                 | sha256sum | cut -c1-12)"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "Image tag: ${tag}"
+
+      - name: Build and push the pipeline images (only if this code has no images yet)
+        env:
+          IMAGE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          exists() { gcloud artifacts docker images describe "$1" > /dev/null 2>&1; }
+          if exists "${IMAGE_REPO}/data-processor:${IMAGE_TAG}" \
+             && exists "${IMAGE_REPO}/model-training-gpu:${IMAGE_TAG}"; then
+            echo "Images for this code already exist; skipping the build."
+            exit 0
+          fi
+          # The GPU image is built on Google's ~10 GB PyTorch image: free disk space first
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune -af > /dev/null
+          ./src/ml-workflow/build_images.sh
+
+      - name: Upload this commit's dataset snapshot (manifest + species list)
+        run: |
+          gcloud storage cp data/manifest.csv data/species.csv \
+            "${GCS_BUCKET_URI}/data/manifests/${GITHUB_SHA}/"
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Run the pipeline and wait (fails if the model misses the gate)
+        working-directory: src/ml-workflow
+        env:
+          IMAGE_TAG: ${{ steps.tag.outputs.tag }}
+          WANDB_API_KEY: ${{ secrets.WANDB_API_KEY }}   # optional; without it, no W&B logging
+        run: |
+          uv run --frozen python pipeline.py run --wait --outputs-json "${RUNNER_TEMP}/result.json" \
+            --model "${MODEL}" --unfreeze "${UNFREEZE}" --samples-per-class "${SAMPLES_PER_CLASS}" \
+            --epochs "${EPOCHS}" --min-macro-f1 "${MIN_MACRO_F1}" \
+            --run-name "ci_${MODEL%%.*}_uf${UNFREEZE}_n${SAMPLES_PER_CLASS}_${GITHUB_SHA::7}_${GITHUB_RUN_ATTEMPT}" \
+            --manifest-uri "${GCS_BUCKET_URI}/data/manifests/${GITHUB_SHA}/manifest.csv" \
+            --species-uri "${GCS_BUCKET_URI}/data/manifests/${GITHUB_SHA}/species.csv"
+
+      - name: Test scores on the run page
+        id: result
+        if: always()
+        run: |
+          result="${RUNNER_TEMP}/result.json"
+          [ -f "${result}" ] || exit 0
+          for key in run_name model_uri evaluation_uri; do
+            echo "${key}=$(jq -r ".${key} // empty" "${result}")" >> "${GITHUB_OUTPUT}"
+          done
+          evaluation="$(jq -r '.evaluation_uri // empty' "${result}")"
+          {
+            echo "## Retraining: $(jq -r .run_name "${result}")"
+            echo "Validation gate: macro-F1 ≥ ${MIN_MACRO_F1} → **$(jq -r 'if .succeeded then "passed" else "failed" end' "${result}")**"
+            if [ -n "${evaluation}" ] && scores="$(gcloud storage cat "${evaluation}/eval_metrics.json" 2> /dev/null)"; then
+              echo
+              echo "| Test metric | Score |"
+              echo "|---|---|"
+              echo "${scores}" | jq -r '"| Top-1 | \(.top1) |", "| Top-5 | \(.top5) |", "| Macro-F1 | \(.macro_f1) |", "| Test photos | \(.n_images) |"'
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  register:
+    name: Register the passing model
+    needs: retrain
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to Google Cloud (app project; can read the training bucket)
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_DEPLOY_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Copy the model and its scores to the model bucket
+        env:
+          RUN_NAME: ${{ needs.retrain.outputs.run_name }}
+          MODEL_URI: ${{ needs.retrain.outputs.model_uri }}
+          EVALUATION_URI: ${{ needs.retrain.outputs.evaluation_uri }}
+        run: |
+          dest="${MODEL_REGISTRY}/${RUN_NAME}"
+          gcloud storage cp "${MODEL_URI}/model.pt" "${MODEL_URI}/metrics.json" \
+            "${EVALUATION_URI}/eval_metrics.json" "${dest}/"
+          {
+            echo "## Registered model"
+            echo "\`${dest}/model.pt\` passed the validation gate (macro-F1 ≥ ${MIN_MACRO_F1})."
+            echo
+            echo "To serve it: set \`selected_model/selected_model_name.txt\` to \`v2/${RUN_NAME}/model.pt\`."
+            echo "The API image still has its model path written into four files (README, Known issues),"
+            echo "so those must change too until the image follows selected_model_name.txt."
+          } >> "${GITHUB_STEP_SUMMARY}"

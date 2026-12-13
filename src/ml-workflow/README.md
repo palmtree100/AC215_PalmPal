@@ -56,7 +56,61 @@ environment variables at the top of `pipeline.py` and `build_images.sh`, so the 
 move to another GCP project without code changes.
 
 ## Design notes
-- **Why not deploy as a step?** The app's api-service is deployed separately (Cloud Run); serving
-  the new PyTorch models is planned for the next milestone.
+- **Why not deploy as a step?** The app is deployed separately, to GKE in another project. The
+  pipeline only produces and validates the model; GitHub Actions registers it for deployment
+  (see *Automated retraining*).
 - The W&B API key is passed as a pipeline parameter (visible in the run's parameters). Fine for a
   course project; a production setup would read it from Secret Manager.
+
+## Automated retraining (Milestone 5)
+
+[`.github/workflows/ml-pipeline.yml`](../../.github/workflows/ml-pipeline.yml) runs this pipeline
+from GitHub Actions:
+
+```
+push to main that changes        ┐
+  the training / preprocessing / ├─▶ build + push images ─▶ run pipeline, wait ─▶ gate passed? ─▶ register model
+  pipeline code, or the dataset  │    (only if the code     preprocess ─▶ train    │ no: the run fails,
+  snapshot (data/manifest.csv)   │     changed)             ─▶ evaluate ─▶ report  │ nothing is registered
+"Run workflow" button (any settings) ┘
+```
+
+- **Triggers.** New code: a change to the files the two images are built from, or to
+  `pipeline.py`. New data: a change to `data/manifest.csv` or `data/species.csv`. Upload the new
+  photos first with `upload_raw_data.sh`, because the manifest only lists them. Each run uses the
+  manifest committed in that commit, copied to `gs://palmpal-image-classifier/data/manifests/<commit>/`.
+- **Images** are tagged with a hash of the files they are built from, so they are rebuilt only
+  when that code changes, and every run uses images built from its own commit.
+- **Recipe.** By default it trains the MS3 winner: EfficientNet-B0 with its top 16 layers
+  fine-tuned, 400 photos per species, up to 25 epochs (roughly an hour of T4 time, by our
+  estimate). The Run workflow form can change every setting.
+- **Validation gate.** The evaluate step fails the run if test macro-F1 is below **0.58**. The
+  current best model scores 0.614, and run-to-run noise is about 1 point, so a normal retrain
+  passes and a broken one (wrong labels, a bug in training) does not. Only a run that passes the
+  gate reaches the next job.
+- **Registering.** A passing model is copied, with `metrics.json` and `eval_metrics.json`, to
+  `gs://palmpal-bucket/model/<run>/`: the bucket the deploy job takes the served model from. The
+  run page shows the test scores and the gate result.
+- **Serving it.** Set `selected_model/selected_model_name.txt` to `v2/<run>/model.pt` and merge
+  to `main`. The API image currently also has its model path written into four files (see the
+  README, *Known issues*); until those follow `selected_model_name.txt`, change them too.
+
+**Two projects.** Training runs in `palmpal`, which has the data, the images and the T4 quota.
+The app runs in `palmpal-514210`.
+
+**One-time setup:**
+1. Repository secrets (Settings → Secrets and variables → Actions):
+   - `GCP_TRAIN_SA_KEY`: a JSON key of `llm-service-account@palmpal` (the account the pipeline
+     runs as; it already has the roles above). Make a new key for GitHub.
+   - `WANDB_API_KEY` (optional): without it, runs are not logged to W&B.
+   - `GCP_DEPLOY_SA_KEY`: already needed by the deploy job.
+2. Let the app project's deployment account read the training bucket, so it can copy passing models:
+   ```bash
+   gcloud storage buckets add-iam-policy-binding gs://palmpal-image-classifier \
+     --member=serviceAccount:palmpal-sa@palmpal-514210.iam.gserviceaccount.com \
+     --role=roles/storage.objectViewer
+   ```
+
+To test the whole loop cheaply, use Run workflow with `samples_per_class` 100, `epochs` 5,
+`unfreeze` 0 and `min_macro_f1` 0.2. A run with `min_macro_f1` 0.9 shows the
+gate stopping a model.
