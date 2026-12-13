@@ -43,15 +43,43 @@ def png_bytes() -> bytes:
 
 @pytest.fixture
 def open_page():
-    """Start the app and switch to a page: open_page("identify") -> AppTest."""
-
-    def _open(page="home"):
-        at = AppTest.from_file(APP_PATH, default_timeout=30).run()
-        if page != "home":
-            at.sidebar.radio[0].set_value(PAGES[page]).run()
-        return at
+    def _open():
+        return AppTest.from_file(
+            APP_PATH, default_timeout=30
+        ).run()
 
     return _open
+
+
+@pytest.fixture
+def submit_prompt(monkeypatch):
+    from types import SimpleNamespace
+    import streamlit as st
+
+    def submit(at, text="", image=None):
+        files = []
+
+        if image is not None:
+            files.append(SimpleNamespace(
+                name="palm.png",
+                getvalue=lambda: image,
+            ))
+
+        prompt = SimpleNamespace(
+            text=text,
+            files=files,
+        )
+
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                st, "chat_input",
+                lambda *args, **kwargs: prompt,
+            )
+            at.run()
+
+        return at
+
+    return submit
 
 
 @pytest.fixture

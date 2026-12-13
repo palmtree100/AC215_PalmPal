@@ -64,35 +64,59 @@ def api_server(monkeypatch):
     server.server_close()
 
 
-def test_identify_round_trip(open_page, api_server):
-    at = open_page("identify")
-    at.file_uploader[0].upload("coconut.png", png_bytes(), "image/png").run()
-    at.button[0].click().run()
-
+def test_identify_round_trip(
+    open_page, api_server, submit_prompt
+):
+    at = submit_prompt(
+        open_page(), "What is this plant?", png_bytes()
+    )
+    assert not at.exception
     (call,) = api_server.received
-    assert call[:3] == ("identify", "coconut.png", "image/png") and call[3] > 0   # real multipart upload
-    assert "Cocos nucifera" in texts(at.subheader)
-    assert at.metric[0].value == "80.0%"
+    assert call[:3] == (
+        "identify", "palm.png", "image/png"
+    )
+    assert call[3] > 0
+    assert "Cocos nucifera" in (
+        at.session_state["messages"][-1]["content"]
+    )
 
 
-def test_chat_round_trip(open_page, api_server):
-    at = open_page("chat")
-    at.chat_input[0].set_value("Where do coconuts grow?").run()
-
-    assert api_server.received == [("chat", "Where do coconuts grow?")]
-    assert at.session_state["messages"][-1]["content"] == "About Where do coconuts grow?"
+def test_chat_round_trip(
+    open_page, api_server, submit_prompt
+):
+    at = submit_prompt(
+        open_page(), "Where do coconuts grow?"
+    )
+    assert not at.exception
+    assert api_server.received == [
+        ("chat", "Where do coconuts grow?")
+    ]
     assert "1. palm_07_cocos_nucifera.txt" in texts(at.caption)
 
 
-@pytest.mark.parametrize("page", ["identify", "chat"])
-def test_backend_error_shows_friendly_message(open_page, api_server, page):
-    api_server.fail = True
-    at = open_page(page)
-    if page == "identify":
-        at.file_uploader[0].upload("palm.png", png_bytes(), "image/png").run()
-        at.button[0].click().run()
-    else:
-        at.chat_input[0].set_value("Hello?").run()
-
+def test_vision_rag_round_trip(
+    open_page, api_server, submit_prompt
+):
+    at = submit_prompt(
+        open_page(), "How should I water it?", png_bytes()
+    )
     assert not at.exception
-    assert any("currently unavailable" in e for e in texts(at.error))
+    assert len(api_server.received) == 2
+    assert api_server.received[0][0] == "identify"
+    assert api_server.received[1][0] == "chat"
+    assert "Cocos nucifera" in api_server.received[1][1]
+
+
+@pytest.mark.parametrize("image", [False, True])
+def test_backend_error_shows_friendly_message(
+    open_page, api_server, submit_prompt, image
+):
+    api_server.fail = True
+    at = submit_prompt(
+        open_page(), "Hello?",
+        png_bytes() if image else None
+    )
+    assert not at.exception
+    assert any(
+        "currently unavailable" in e for e in texts(at.error)
+    )
