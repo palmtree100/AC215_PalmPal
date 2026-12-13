@@ -98,14 +98,14 @@ Testing tools:
 
 | Metric | Result |
 |---|---:|
-| Total automated tests | 38 |
-| Passed | 38 |
+| Total automated tests | 46 |
+| Passed | 46 |
 | Failed | 0 |
 | Test pass rate | 100% |
 | API client line coverage | 100% |
 | Frontend application line coverage | 96% |
-| Combined frontend line coverage | 96.20% |
-| Execution time | 6.49 seconds |
+| Combined frontend line coverage | 96.17% |
+| Execution time | 7.29 seconds |
 
 All frontend tests passed in the local Docker environment.
 
@@ -170,7 +170,7 @@ The following behaviors were validated through the browser:
 The MS5 UI delivers a unified, context-aware conversational
 experience while preserving the existing backend architecture.
 
-All 38 automated frontend tests passed, achieving 96.20%
+All 46 automated frontend tests passed, achieving 96.17%
 combined frontend line coverage.
 
 ## 12. Screenshot Evidence
