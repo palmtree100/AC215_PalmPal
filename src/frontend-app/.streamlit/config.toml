@@ -1,0 +1,15 @@
+# PalmPal's colours, for both of Streamlit's themes. The viewer picks Light, Dark or System in
+# the app's settings menu (top right); each theme gets a full palette, so text and background
+# always contrast. (Colours set with CSS in app.py would apply to one theme only.)
+
+[theme.light]
+primaryColor = "#24513B"              # buttons, progress bars, links
+backgroundColor = "#F8F7F2"
+secondaryBackgroundColor = "#ECEEE5"  # sidebar, inputs
+textColor = "#1E2B24"
+
+[theme.dark]
+primaryColor = "#2F7A52"
+backgroundColor = "#121C17"
+secondaryBackgroundColor = "#1B2A22"
+textColor = "#E6EDE8"

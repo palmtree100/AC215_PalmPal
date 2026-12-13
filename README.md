@@ -40,7 +40,7 @@ with per-container dependencies managed by **`uv`**.
 |---|---|
 | **Kubernetes deployment** on GKE: four services behind one load balancer, API autoscaling, infrastructure as code (Pulumi) | [Deploy to GKE](#deploy-to-gke), [src/deployment](src/deployment/README.md) |
 | **CI/CD** with GitHub Actions: lint and tests on every push and pull request; deploy to GKE on every merge to `main` | [Continuous integration and deployment](#continuous-integration-and-deployment), [ci.yml](.github/workflows/ci.yml), [deploy.yml](.github/workflows/deploy.yml) |
-| **Tests and coverage**: 364 tests across seven services, 93–100% line coverage (CI fails below 70%), and a list of what is not tested | [docs/ms4/TESTING.md](docs/ms4/TESTING.md) |
+| **Tests and coverage**: 373 tests across seven services, 93–100% line coverage (CI fails below 70%), and a list of what is not tested | [docs/ms4/TESTING.md](docs/ms4/TESTING.md) |
 | **ML workflow**: Vertex AI pipeline (preprocess → train on a T4 → evaluate → report metrics), with its own tests | [src/ml-workflow](src/ml-workflow/README.md) |
 | **Automated retraining with a validation gate**: new training code or a new dataset snapshot on `main` retrains the model on Vertex AI; only a model with test macro-F1 ≥ 0.58 is registered for deployment | [ml-pipeline.yml](.github/workflows/ml-pipeline.yml), [Automated retraining](src/ml-workflow/README.md#automated-retraining-milestone-5) |
 <!-- TODO before merging to main: add rows for the new frontend (Aljazi) and the blog post link. -->

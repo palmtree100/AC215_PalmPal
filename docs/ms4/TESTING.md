@@ -11,13 +11,13 @@ Manual (exploratory) testing of the user interface is documented separately in
 | Service | Unit | Integration | System | Coverage | Runs in CI as |
 |---|---:|---:|---:|---:|---|
 | `api-service` (FastAPI gateway + vision model) | 37 | 5 | 6 | **100%** | inside its production Docker image |
-| `frontend-app` (Streamlit UI) | 33 | 4 | — | **98%** | `uv` job |
+| `frontend-app` (Streamlit UI) | 42 | 4 | — | **98%** | `uv` job |
 | `data-collector` (iNaturalist download) | 46 | 1 | — | **99%** | `uv` job |
 | `data-processor` (cleaning, splits, dataset versions) | 66 | 1 | — | **99%** | `uv` job |
 | `model-training` (training, evaluation, pipeline steps) | 66 | 11 | — | **97%** | `uv` job |
 | `rag-service` (RAG API, chunking, retrieval) | 57 | 1 | — | **93%** | `uv` job |
 | `ml-workflow` (Vertex AI pipeline definition) | 26 | 4 | — | **99%** | `uv` job |
-| **Total** | **331** | **27** | **6** | | **364 tests** |
+| **Total** | **340** | **27** | **6** | | **373 tests** |
 
 Coverage is the share of each service's code lines executed by its tests (tests excluded).
 Milestone 5 requires **≥ 70% line coverage for API/backend code**. Every suite, including
@@ -75,7 +75,7 @@ quality gate, which fails the pipeline if test macro-F1 falls below a threshold.
 - System: health, species list, upload → species + ranked top-5, non-image rejected, chat answer, unknown route → 404, against the running container.
 
 **frontend-app** ([`src/frontend-app/tests/`](../../src/frontend-app/tests/))
-- Unit: `api_client.py` (URLs, multipart upload and content types, timeouts, HTTP errors, `PALMPAL_API_URL`); every sidebar page renders; identify flow (valid photo → top-1, confidence and top-5; demo results flagged; no predictions; invalid image rejected before calling the API; backend down → friendly error); chat flow (answer, sources, history, blank question, backend down, clear conversation).
+- Unit: `api_client.py` (URLs, multipart upload and content types, timeouts, HTTP errors, `PALMPAL_API_URL`); every sidebar page renders; identify flow (the uploaded photo is shown back; valid photo → top-1, confidence and top-5; demo results flagged; no predictions; invalid image rejected before calling the API; backend down → friendly error); chat flow (answer, sources, history, blank question, backend down, clear conversation); the light and dark colour themes (a full palette for each, readable text contrast, no colours hard-coded in `app.py`).
 - Integration: the real page and `api_client` making real HTTP calls to a stand-in API.
 
 **data-collector**: species discovery and ranking, CC-license filter, per-species cap, duplicate and broken photos, paging, manifest writing, command-line flags; integration: a full `collect.py --all` run against the stand-in iNaturalist server, plus an idempotent re-run.

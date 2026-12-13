@@ -33,6 +33,17 @@ def test_identify_page_prompts_for_an_upload(open_page):
     assert len(at.button) == 0                      # no "Identify" button before an upload
 
 
+def test_uploaded_photo_is_previewed_before_identifying(open_page, fake_api):
+    at = open_page("identify")
+    at.file_uploader[0].upload("my_palm.png", png_bytes(), "image/png").run()
+
+    assert not at.exception
+    images = at.get("image")
+    assert len(images) == 1                                          # the photo is shown back
+    assert at.button[0].label == "Identify Palm"
+    assert fake_api.identify_calls == []                             # nothing sent until the click
+
+
 def upload_and_identify(at, content=None, name="my_palm.png"):
     at.file_uploader[0].upload(name, content if content is not None else png_bytes(), "image/png").run()
     if len(at.button):

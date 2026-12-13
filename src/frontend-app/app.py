@@ -18,21 +18,7 @@ st.set_page_config(
     layout="wide",
 )
 
-st.markdown("""
-<style>
-    .stApp {
-        background-color: #F8F7F2;
-    }
-    h1, h2, h3 {
-        color: #24513B;
-    }
-    div.stButton > button {
-        background-color: #24513B;
-        color: white;
-        border-radius: 10px;
-    }
-</style>
-""", unsafe_allow_html=True)
+# Colours (light and dark themes) are set in .streamlit/config.toml.
 
 
 # ==========================================
@@ -147,7 +133,7 @@ elif page == "📷 Identify a Palm":
                 width=400,
             )
 
-            if st.button("Identify Palm"):
+            if st.button("Identify Palm", type="primary"):
                 try:
                     with st.spinner("Analyzing your palm image..."):
                         result = identify_palm(
