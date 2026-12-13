@@ -97,18 +97,27 @@ def write_netrc(home, text):
 
 
 def test_wandb_key_comes_from_netrc(pipeline, monkeypatch, tmp_path):
+    monkeypatch.delenv("WANDB_API_KEY", raising=False)
     write_netrc(tmp_path, "machine api.wandb.ai\n  login user\n  password fake-wandb-key\n")
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("NETRC", raising=False)
-    assert pipeline.wandb_key_from_netrc() == "fake-wandb-key"
+    assert pipeline.wandb_key() == "fake-wandb-key"
 
 
 def test_wandb_key_is_empty_without_a_netrc_entry(pipeline, monkeypatch, tmp_path):
+    monkeypatch.delenv("WANDB_API_KEY", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("NETRC", raising=False)
-    assert pipeline.wandb_key_from_netrc() == ""
+    assert pipeline.wandb_key() == ""
     write_netrc(tmp_path, "machine example.com\n  login user\n  password other\n")
-    assert pipeline.wandb_key_from_netrc() == ""
+    assert pipeline.wandb_key() == ""
+
+
+def test_wandb_key_environment_variable_wins(pipeline, monkeypatch, tmp_path):
+    write_netrc(tmp_path, "machine api.wandb.ai\n  login user\n  password from-netrc\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("WANDB_API_KEY", "from-ci-secret")
+    assert pipeline.wandb_key() == "from-ci-secret"
 
 
 # ------------------------------------------------------------------ submitting a run
@@ -119,16 +128,25 @@ class FakeAiplatform(types.ModuleType):
         super().__init__("google.cloud.aiplatform")
         self.init_kwargs = None
         self.jobs = []
+        self.task_details = []
+        self.fail_with = None     # set to make the run fail (e.g. the quality gate)
         sdk = self
 
         class PipelineJob:
             def __init__(self, **kwargs):
                 self.kwargs = kwargs
                 self.submitted_with = None
+                self.waited = False
+                self.task_details = sdk.task_details
                 sdk.jobs.append(self)
 
             def submit(self, **kwargs):
                 self.submitted_with = kwargs
+
+            def wait(self):
+                self.waited = True
+                if sdk.fail_with:
+                    raise RuntimeError(sdk.fail_with)
 
         self.PipelineJob = PipelineJob
 
@@ -146,7 +164,8 @@ def fake_aiplatform(monkeypatch):
 
 def run_args(**overrides):
     values = dict(model="efficientnet_b0.ra_in1k", samples_per_class=400, epochs=25, unfreeze=16,
-                  min_macro_f1=0.5, run_name="")
+                  min_macro_f1=0.5, run_name="", manifest_uri="", species_uri="", wait=False,
+                  outputs_json="")
     values.update(overrides)
     return argparse.Namespace(**values)
 
@@ -155,7 +174,7 @@ def run_args(**overrides):
 def submit(pipeline, fake_aiplatform, monkeypatch, tmp_path):
     """Run run_pipeline() against the fake SDK; return the job it submitted."""
     monkeypatch.setattr(pipeline, "TEMPLATE", tmp_path / "pipeline.yaml")
-    monkeypatch.setattr(pipeline, "wandb_key_from_netrc", lambda: "fake-wandb-key")
+    monkeypatch.setattr(pipeline, "wandb_key", lambda: "fake-wandb-key")
     monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/fake/key.json")
 
     def _submit(**overrides):
@@ -197,6 +216,62 @@ def test_run_does_not_override_existing_credentials(submit):
     assert os.environ["GOOGLE_APPLICATION_CREDENTIALS"] == "/fake/key.json"
 
 
+def test_run_without_wait_returns_after_submitting(submit):
+    job = submit()
+    assert job.waited is False
+
+
+def test_run_can_use_another_manifest(submit):
+    job = submit(manifest_uri="gs://b/data/manifests/abc/manifest.csv",
+                 species_uri="gs://b/data/manifests/abc/species.csv")
+    params = job.kwargs["parameter_values"]
+    assert params["manifest_uri"] == "gs://b/data/manifests/abc/manifest.csv"
+    assert params["species_uri"] == "gs://b/data/manifests/abc/species.csv"
+
+
+def task(name, output, uri):
+    """A finished pipeline task, shaped like the Vertex AI SDK's PipelineTaskDetail."""
+    artifacts = types.SimpleNamespace(artifacts=[types.SimpleNamespace(uri=uri)])
+    return types.SimpleNamespace(task_name=name, outputs={output: artifacts})
+
+
+FINISHED_TASKS = [
+    task("preprocess", "dataset", "gs://b/root/preprocess/dataset"),
+    task("train", "model", "gs://b/root/train/model"),
+    task("evaluate", "evaluation", "gs://b/root/evaluate/evaluation"),
+]
+
+
+def test_wait_writes_the_results_of_a_passing_run(submit, fake_aiplatform, tmp_path, capsys):
+    fake_aiplatform.task_details = FINISHED_TASKS
+    out = tmp_path / "result.json"
+    job = submit(wait=True, outputs_json=str(out), run_name="ci_abc1234")
+    assert job.waited is True
+    assert json.loads(out.read_text()) == {
+        "run_name": "ci_abc1234", "succeeded": True,
+        "model_uri": "gs://b/root/train/model", "evaluation_uri": "gs://b/root/evaluate/evaluation"}
+    assert "passed the quality gate" in capsys.readouterr().out
+
+
+def test_wait_fails_when_the_run_fails_and_still_writes_results(submit, fake_aiplatform, tmp_path):
+    fake_aiplatform.task_details = FINISHED_TASKS
+    fake_aiplatform.fail_with = "Job failed: task evaluate failed"
+    out = tmp_path / "result.json"
+    with pytest.raises(SystemExit, match="quality gate"):
+        submit(wait=True, outputs_json=str(out), run_name="ci_abc1234")
+    result = json.loads(out.read_text())
+    assert result["succeeded"] is False
+    assert result["evaluation_uri"] == "gs://b/root/evaluate/evaluation"
+
+
+def test_step_outputs_skips_steps_that_produced_nothing(pipeline):
+    job = types.SimpleNamespace(task_details=[
+        task("train", "model", "gs://b/root/train/model"),
+        types.SimpleNamespace(task_name="evaluate", outputs={}),
+    ])
+    assert pipeline.step_outputs(job) == {"model_uri": "gs://b/root/train/model"}
+
+
 # ------------------------------------------------------------------ command line
 @pytest.fixture
 def calls(pipeline, monkeypatch):
@@ -220,6 +295,16 @@ def test_cli_run_parses_options(pipeline, calls, monkeypatch):
     assert cmd == "run"
     assert (args.samples_per_class, args.epochs, args.unfreeze, args.min_macro_f1) == (400, 25, 16, 0.55)
     assert args.model == "efficientnet_b0.ra_in1k" and args.run_name == ""
+    assert args.wait is False and args.outputs_json == ""
+
+
+def test_cli_run_wait_options(pipeline, calls, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["pipeline.py", "run", "--wait", "--outputs-json", "out.json",
+                                      "--manifest-uri", "gs://b/m.csv", "--species-uri", "gs://b/s.csv"])
+    pipeline.main()
+    (_, args), = calls
+    assert args.wait is True and args.outputs_json == "out.json"
+    assert (args.manifest_uri, args.species_uri) == ("gs://b/m.csv", "gs://b/s.csv")
 
 
 def test_cli_requires_a_command(pipeline, monkeypatch):

@@ -22,9 +22,11 @@ Usage (from the repo root):
   uv run --project src/ml-workflow python src/ml-workflow/pipeline.py compile
   uv run --project src/ml-workflow python src/ml-workflow/pipeline.py run                # quick test
   uv run --project src/ml-workflow python src/ml-workflow/pipeline.py run --samples-per-class 400 --epochs 25
+  ... run --wait --outputs-json result.json   # CI (.github/workflows/ml-pipeline.yml): wait, fail if it fails
 Settings below can be overridden with environment variables (e.g. to use another project).
 """
 import argparse
+import json
 import netrc
 import os
 from pathlib import Path
@@ -142,11 +144,26 @@ def compile_pipeline():
     print(f"  images: {PROCESSOR_IMAGE}\n          {TRAINING_IMAGE}")
 
 
-def wandb_key_from_netrc():
+def wandb_key():
+    """The W&B key: $WANDB_API_KEY (CI), else ~/.netrc (laptop). Empty means no W&B logging."""
+    if os.environ.get("WANDB_API_KEY"):
+        return os.environ["WANDB_API_KEY"]
     try:
         return netrc.netrc().authenticators("api.wandb.ai")[2]
     except Exception:
         return ""
+
+
+def step_outputs(job):
+    """Where the finished run put its model and its evaluation: {"model_uri", "evaluation_uri"}."""
+    wanted = {"train": ("model", "model_uri"), "evaluate": ("evaluation", "evaluation_uri")}
+    found = {}
+    for task in job.task_details:
+        if task.task_name in wanted:
+            output, key = wanted[task.task_name]
+            if output in task.outputs and task.outputs[output].artifacts:
+                found[key] = task.outputs[output].artifacts[0].uri
+    return found
 
 
 def run_pipeline(args):
@@ -160,8 +177,12 @@ def run_pipeline(args):
     params = {
         "model_name": args.model, "epochs": args.epochs, "unfreeze": uf,
         "samples_per_class": n, "run_name": run_name, "min_macro_f1": args.min_macro_f1,
-        "wandb_key": wandb_key_from_netrc(),
+        "wandb_key": wandb_key(),
     }
+    if args.manifest_uri:
+        params["manifest_uri"] = args.manifest_uri
+    if args.species_uri:
+        params["species_uri"] = args.species_uri
     aip.init(project=PROJECT, location=REGION, staging_bucket=BUCKET)
     job = aip.PipelineJob(
         display_name=run_name.replace("_", "-"),
@@ -173,6 +194,23 @@ def run_pipeline(args):
     job.submit(service_account=SERVICE_ACCOUNT)
     print(f"Submitted pipeline run '{run_name}'.")
     print(f"Watch it: https://console.cloud.google.com/vertex-ai/pipelines/runs?project={PROJECT}")
+    if not args.wait:
+        return
+
+    # --wait (CI): block until the run ends. A failed step, including the evaluate step's
+    # quality gate, makes the run fail, and then this command fails too.
+    succeeded, error = True, None
+    try:
+        job.wait()
+    except RuntimeError as exc:
+        succeeded, error = False, exc
+    if args.outputs_json:
+        result = {"run_name": run_name, "succeeded": succeeded, **step_outputs(job)}
+        Path(args.outputs_json).write_text(json.dumps(result, indent=2))
+    if not succeeded:
+        raise SystemExit(f"Pipeline run '{run_name}' failed. If the evaluate step failed, the model "
+                         f"did not reach macro-F1 {args.min_macro_f1} (quality gate).\n{error}")
+    print(f"Pipeline run '{run_name}' succeeded: the model passed the quality gate.")
 
 
 def main():
@@ -186,6 +224,10 @@ def main():
     r.add_argument("--unfreeze", type=int, default=0)
     r.add_argument("--min-macro-f1", type=float, default=0.2)
     r.add_argument("--run-name", default="")
+    r.add_argument("--manifest-uri", default="", help="use this manifest instead of the bucket's")
+    r.add_argument("--species-uri", default="", help="use this species list instead of the bucket's")
+    r.add_argument("--wait", action="store_true", help="wait for the run; fail if it fails")
+    r.add_argument("--outputs-json", default="", help="with --wait: write the run's results here")
     args = ap.parse_args()
     compile_pipeline() if args.cmd == "compile" else run_pipeline(args)
 
