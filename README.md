@@ -40,10 +40,10 @@ with per-container dependencies managed by **`uv`**.
 |---|---|
 | **Kubernetes deployment** on GKE: four services behind one load balancer, API autoscaling, infrastructure as code (Pulumi) | [Deploy to GKE](#deploy-to-gke), [src/deployment](src/deployment/README.md) |
 | **CI/CD** with GitHub Actions: lint and tests on every push and pull request; deploy to GKE on every merge to `main` | [Continuous integration and deployment](#continuous-integration-and-deployment), [ci.yml](.github/workflows/ci.yml), [deploy.yml](.github/workflows/deploy.yml) |
-| **Tests and coverage**: 357 tests across seven services, 93–100% line coverage (CI fails below 70%), and a list of what is not tested | [docs/ms4/TESTING.md](docs/ms4/TESTING.md) |
-| **ML workflow**: Vertex AI pipeline (preprocess → train on a T4 → evaluate with a quality gate → report metrics), now with its own tests | [src/ml-workflow](src/ml-workflow/README.md) |
-<!-- TODO before merging to main: add rows for the new frontend (Aljazi), the blog post link,
-     and automated retraining once it exists; add the public app URL and QR code below. -->
+| **Tests and coverage**: 364 tests across seven services, 93–100% line coverage (CI fails below 70%), and a list of what is not tested | [docs/ms4/TESTING.md](docs/ms4/TESTING.md) |
+| **ML workflow**: Vertex AI pipeline (preprocess → train on a T4 → evaluate → report metrics), with its own tests | [src/ml-workflow](src/ml-workflow/README.md) |
+| **Automated retraining with a validation gate**: new training code or a new dataset snapshot on `main` retrains the model on Vertex AI; only a model with test macro-F1 ≥ 0.58 is registered for deployment | [ml-pipeline.yml](.github/workflows/ml-pipeline.yml), [Automated retraining](src/ml-workflow/README.md#automated-retraining-milestone-5) |
+<!-- TODO before merging to main: add rows for the new frontend (Aljazi) and the blog post link. -->
 
 ### Prerequisites
 
@@ -106,6 +106,7 @@ kubectl -n palmpal-app scale deployment/frontend-react --replicas=4      # manua
 ```
 every push / pull request:  lint ─▶ tests for all 7 services (unit ─▶ integration ─▶ API system tests), ≥ 70% coverage
 merge to main:              ... all of the above ─▶ build changed images (Pulumi) ─▶ roll out to GKE
+new training code / data:   retrain on Vertex AI ─▶ validation gate ─▶ register the passing model (ml-pipeline.yml)
 ```
 Details: [docs/ms4/TESTING.md](docs/ms4/TESTING.md), Section 5.
 
@@ -116,6 +117,9 @@ Details: [docs/ms4/TESTING.md](docs/ms4/TESTING.md), Section 5.
 2. The selected model at `gs://palmpal-bucket/model/<run>/model.pt`, where `<run>` is the
    folder named in `selected_model/selected_model_name.txt`.
 3. The ChromaDB snapshot at `gs://palmpal-bucket/rag/chromadb/`.
+
+Automated retraining needs one more secret and one permission: see
+[Automated retraining](src/ml-workflow/README.md#automated-retraining-milestone-5).
 
 ### Usage
 
@@ -151,8 +155,10 @@ the kind instructions in [src/deployment/README.md](src/deployment/README.md).
   means rebuilding the index and redeploying.
 - **Manual scaling of `api-service`:** the autoscaler owns its replica count, so `kubectl scale`
   on it is undone within a minute. Scale the frontend by hand instead, or change the HPA limits.
-- **ML pipeline project:** the Vertex AI pipeline still defaults to the MS3 project (`palmpal`)
-  and its images; set `GCP_PROJECT`, `GCS_BUCKET_URI` and `IMAGE_REPO` to run it elsewhere.
+- **Training and serving are in different projects:** retraining runs in `palmpal` (data, images,
+  T4 quota) and the app in `palmpal-514210`; passing models are copied across.
+- **A retrained model is not served automatically:** it is registered in the model bucket, but
+  switching the app to it means editing `selected_model_name.txt` and the four files above.
 
 ## Milestone 4: what's new
 

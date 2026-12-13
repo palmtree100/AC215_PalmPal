@@ -16,8 +16,8 @@ Manual (exploratory) testing of the user interface is documented separately in
 | `data-processor` (cleaning, splits, dataset versions) | 66 | 1 | — | **99%** | `uv` job |
 | `model-training` (training, evaluation, pipeline steps) | 66 | 11 | — | **97%** | `uv` job |
 | `rag-service` (RAG API, chunking, retrieval) | 57 | 1 | — | **93%** | `uv` job |
-| `ml-workflow` (Vertex AI pipeline definition) | 19 | 4 | — | **99%** | `uv` job |
-| **Total** | **324** | **27** | **6** | | **357 tests** |
+| `ml-workflow` (Vertex AI pipeline definition) | 26 | 4 | — | **99%** | `uv` job |
+| **Total** | **331** | **27** | **6** | | **364 tests** |
 
 Coverage is the share of each service's code lines executed by its tests (tests excluded).
 Milestone 5 requires **≥ 70% line coverage for API/backend code**. Every suite, including
@@ -86,7 +86,7 @@ quality gate, which fails the pipeline if test macro-F1 falls below a threshold.
 
 **rag-service** (Musa): the RAG API routes, text and image retrieval helpers, and the semantic splitter; an integration test exercises the API-to-RAG chat flow.
 
-**ml-workflow**: the compiled Vertex AI pipeline (four steps in order, evaluate scores the trained model on the preprocessed dataset, the quality-gate threshold reaches the evaluate step, only training requests a T4, each step runs the configured image); settings from environment variables; the W&B key read from `~/.netrc`; submitting a run (with the Vertex AI SDK replaced by a fake); the command line; the report-metrics step (with Cloud Storage replaced by a fake); integration: KFP loads the pipeline it compiled, `pipeline.py compile` works end to end, and the committed `palmpal_pipeline.yaml` matches the code.
+**ml-workflow**: the compiled Vertex AI pipeline (four steps in order, evaluate scores the trained model on the preprocessed dataset, the quality-gate threshold reaches the evaluate step, only training requests a T4, each step runs the configured image); settings from environment variables; the W&B key read from `~/.netrc`; submitting a run and waiting for it (with the Vertex AI SDK replaced by a fake): a passing run writes where its model and scores are, a failed run (e.g. the quality gate) makes the command fail; the command line; the report-metrics step (with Cloud Storage replaced by a fake); integration: KFP loads the pipeline it compiled, `pipeline.py compile` works end to end, and the committed `palmpal_pipeline.yaml` matches the code.
 
 Many tests are parametrized: one test function runs once per row of inputs, for example
 the five `slugify` cases, four dataset sizes for every split guarantee, and the five ways
