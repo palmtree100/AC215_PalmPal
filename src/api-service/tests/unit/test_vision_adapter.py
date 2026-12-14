@@ -4,6 +4,11 @@ Prediction-logic tests use a fake model; loader tests use a tiny real
 checkpoint (tests/tiny_model.py). See also test_vision_preprocessing.py, which
 checks the exact preprocessing numbers.
 """
+import os
+import shutil
+import subprocess
+import sys
+
 import pytest
 import torch
 from PIL import Image
@@ -100,3 +105,43 @@ def test_load_model_is_cached(model_dir, monkeypatch):
     vision_adapter.load_vision_model()
 
     assert len(calls) == 1  # the checkpoint is read from disk only once
+
+
+# ---------- which model folder: selected_model/selected_model_name.txt ----------
+
+def _repo_with_selection(root, text):
+    (root / "selected_model").mkdir(parents=True)
+    (root / "selected_model" / "selected_model_name.txt").write_text(text)
+    code_dir = root / "src" / "api-service"
+    code_dir.mkdir(parents=True)
+    return code_dir
+
+
+def test_selected_model_dir_follows_the_selection_file(tmp_path):
+    code_dir = _repo_with_selection(tmp_path, "v2/some_run/model.pt\n")
+    assert vision_adapter._selected_model_dir(code_dir) == tmp_path / "models" / "v2" / "some_run"
+
+
+def test_selected_model_dir_rejects_an_invalid_selection(tmp_path):
+    code_dir = _repo_with_selection(tmp_path, "../../etc/passwd")
+    with pytest.raises(ValueError, match="Invalid selected model path"):
+        vision_adapter._selected_model_dir(code_dir)
+
+
+def test_selected_model_dir_without_a_checkout_has_no_model(tmp_path):
+    # No selected_model/ above this folder: the API starts, /api/identify answers 503
+    assert vision_adapter._selected_model_dir(tmp_path) == vision_adapter.Path("models")
+
+
+def test_module_imports_outside_the_repo_layout(tmp_path):
+    """The CI test image keeps the code in /app with no MODEL_DIR: importing must not crash."""
+    app = tmp_path / "app"
+    app.mkdir()
+    shutil.copy(vision_adapter.__file__, app)
+    env = {k: v for k, v in os.environ.items() if k != "MODEL_DIR"}
+    result = subprocess.run(
+        [sys.executable, "-c", "import vision_adapter; print(vision_adapter.MODEL_DIR)"],
+        cwd=app, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "models"

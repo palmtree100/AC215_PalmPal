@@ -17,13 +17,24 @@ from PIL import Image, UnidentifiedImageError
 # MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/efficientnetb0_imagenet_n0_uf0"))
 # MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2"))
 # MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/v2/vertex_arch_convnext_tiny_n400_v2"))
-def _selected_model_dir() -> Path:
-    repo_root = Path(__file__).resolve().parents[2]
-    selection_file = repo_root / "selected_model" / "selected_model_name.txt"
-    selected_model = selection_file.read_text(encoding="utf-8").strip()
-    if not re.fullmatch(r"v2/[A-Za-z0-9._-]+/model\.pt", selected_model):
-        raise ValueError(f"Invalid selected model path: {selected_model}")
-    return repo_root / "models" / Path(selected_model).parent
+SELECTION_FILE = Path("selected_model") / "selected_model_name.txt"
+
+
+def _selected_model_dir(start: Path = Path(__file__).resolve().parent) -> Path:
+    """models/<run>/ of the checkpoint named in selected_model/selected_model_name.txt.
+
+    Looks upward from this file for the repo checkout. Images set MODEL_DIR instead. Where
+    neither exists (the CI test image keeps the code in /app), returns a folder with no model,
+    so the API still starts and /api/identify answers 503 until a model is configured.
+    """
+    for folder in (start, *start.parents):
+        selection_file = folder / SELECTION_FILE
+        if selection_file.is_file():
+            selected_model = selection_file.read_text(encoding="utf-8").strip()
+            if not re.fullmatch(r"v2/[A-Za-z0-9._-]+/model\.pt", selected_model):
+                raise ValueError(f"Invalid selected model path: {selected_model}")
+            return folder / "models" / Path(selected_model).parent
+    return Path("models")
 
 
 MODEL_DIR = Path(os.environ["MODEL_DIR"]) if "MODEL_DIR" in os.environ else _selected_model_dir()

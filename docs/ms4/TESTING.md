@@ -10,14 +10,14 @@ Manual (exploratory) testing of the user interface is documented separately in
 
 | Service | Unit | Integration | System | Coverage | Runs in CI as |
 |---|---:|---:|---:|---:|---|
-| `api-service` (FastAPI gateway + vision model) | 37 | 5 | 6 | **100%** | inside its production Docker image |
+| `api-service` (FastAPI gateway + vision model) | 41 | 5 | 6 | **100%** | inside its production Docker image |
 | `frontend-app` (Streamlit UI) | 41 | 5 | — | **96%** | `uv` job |
 | `data-collector` (iNaturalist download) | 46 | 1 | — | **99%** | `uv` job |
 | `data-processor` (cleaning, splits, dataset versions) | 66 | 1 | — | **99%** | `uv` job |
 | `model-training` (training, evaluation, pipeline steps) | 66 | 11 | — | **97%** | `uv` job |
 | `rag-service` (RAG API, chunking, retrieval) | 57 | 1 | — | **93%** | `uv` job |
 | `ml-workflow` (Vertex AI pipeline definition) | 26 | 4 | — | **99%** | `uv` job |
-| **Total** | **339** | **28** | **6** | | **373 tests** |
+| **Total** | **343** | **28** | **6** | | **377 tests** |
 
 Coverage is the share of each service's code lines executed by its tests (tests excluded).
 Milestone 5 requires **≥ 70% line coverage for API/backend code**. Every suite, including
@@ -70,7 +70,7 @@ quality gate, which fails the pipeline if test macro-F1 falls below a threshold.
 ## 4. What each suite covers
 
 **api-service** ([`src/api-service/tests/`](../../src/api-service/tests/))
-- Unit: every route (`/health`, `/api/identify`, `/api/chat`, `/api/species`), including wrong file type (400), empty file (400), invalid image (400), missing model (503), RAG unreachable (503) and RAG errors passed through; the request-ID and latency logging middleware; checkpoint loading and top-5 prediction in `vision_adapter.py`.
+- Unit: every route (`/health`, `/api/identify`, `/api/chat`, `/api/species`), including wrong file type (400), empty file (400), invalid image (400), missing model (503), RAG unreachable (503) and RAG errors passed through; the request-ID and latency logging middleware; checkpoint loading and top-5 prediction in `vision_adapter.py`, and which model folder it uses (the one named in `selected_model_name.txt`, found from any folder depth; an invalid name is rejected; outside a checkout, as in the CI image, the API still starts).
 - Integration: real PyTorch/timm checkpoint → API route; API → stand-in RAG server over real HTTP.
 - System: health, species list, upload → species + ranked top-5, non-image rejected, chat answer, unknown route → 404, against the running container.
 
