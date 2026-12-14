@@ -7,6 +7,7 @@ Receives image bytes and returns a species prediction.
 
 import io
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -15,7 +16,17 @@ from PIL import Image, UnidentifiedImageError
 
 # MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/efficientnetb0_imagenet_n0_uf0"))
 # MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2"))
-MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/v2/vertex_arch_convnext_tiny_n400_v2"))
+# MODEL_DIR = Path(os.getenv("MODEL_DIR", "models/v2/vertex_arch_convnext_tiny_n400_v2"))
+def _selected_model_dir() -> Path:
+    repo_root = Path(__file__).resolve().parents[2]
+    selection_file = repo_root / "selected_model" / "selected_model_name.txt"
+    selected_model = selection_file.read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"v2/[A-Za-z0-9._-]+/model\.pt", selected_model):
+        raise ValueError(f"Invalid selected model path: {selected_model}")
+    return repo_root / "models" / Path(selected_model).parent
+
+
+MODEL_DIR = Path(os.environ["MODEL_DIR"]) if "MODEL_DIR" in os.environ else _selected_model_dir()
 
 
 @lru_cache(maxsize=1)

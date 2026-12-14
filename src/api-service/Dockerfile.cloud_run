@@ -1,12 +1,16 @@
 # PalmPal api-service — app gateway (vision inference + chat proxy to rag-api). uv pattern.
 FROM python:3.12-slim-bookworm
 
+ARG MODEL_PATH=v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt
+ARG MODEL_DIR=v2/vertex_ft_efficientnet_b0_uf16_n400_v2
+
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH="/opt/venv/bin:$PATH" \
     HOME=/home/app \
-    XDG_CACHE_HOME=/tmp
+    XDG_CACHE_HOME=/tmp \
+    MODEL_DIR="models/${MODEL_DIR}"
 
 # uv for dependency management
 RUN pip install --no-cache-dir uv
@@ -22,9 +26,9 @@ RUN uv sync --frozen
 # App code (backend.py, vision_adapter.py, mock_backend.py)
 # COPY . .
 COPY --chown=app:app src/api-service/ ./
-# COPY models/efficientnetb0_imagenet_n0_uf0/ ./models/efficientnetb0_imagenet_n0_uf0/
-# COPY --chown=app:app models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/ ./models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/
-COPY --chown=app:app models/v2/vertex_arch_convnext_tiny_n400_v2/ ./models/v2/vertex_arch_convnext_tiny_n400_v2/
+# Keep the checkpoint in the exact path resolved by vision_adapter.MODEL_DIR.
+COPY --chown=app:app models/${MODEL_PATH} ${MODEL_DIR}/model.pt
+RUN test -s "${MODEL_DIR}/model.pt"
 
 EXPOSE 8000
 USER 10001:10001

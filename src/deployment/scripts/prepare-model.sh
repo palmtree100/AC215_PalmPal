@@ -9,13 +9,6 @@ if [[ ! "${selected_model}" =~ ^v2/[A-Za-z0-9._-]+/model\.pt$ ]]; then
     exit 1
 fi
 
-# expected_model="v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt"
-expected_model="v2/vertex_arch_convnext_tiny_n400_v2/model.pt"
-if [[ "${selected_model}" != "${expected_model}" ]]; then
-    echo "The serving adapter currently expects ${expected_model}; selected ${selected_model}." >&2
-    exit 1
-fi
-
 model_file="${repo}/models/${selected_model}"
 if [[ ! -s "${model_file}" ]]; then
     echo "PalmPal model checkpoint is missing: ${model_file}" >&2

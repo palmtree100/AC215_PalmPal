@@ -15,15 +15,19 @@ registry_url = base.require_output("registry")
 # build if the selected model is not present.
 prepare_model = Path(__file__).parent.parent / "scripts" / "prepare-model.sh"
 subprocess.run(["bash", str(prepare_model)], check=True, env=os.environ.copy())
+repo_root = Path("/repo")
+selected_model = Path(
+    (repo_root / "selected_model" / "selected_model_name.txt").read_text().strip()
+)
+selected_model_dir = selected_model.parent
 
 # PalmPal's deployable services. Chroma packages the persisted local vector database.
 SERVICES = {
     "api_service": (
-        Path("/repo"),
+        repo_root,
         Path("src/api-service/Dockerfile.cloud_run"),
         "palmpal-api-service",
-        # [Path("models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt")],
-        [Path("models/v2/vertex_arch_convnext_tiny_n400_v2/model.pt")],
+        [Path("models") / selected_model],
     ),
     "rag_api": (
         Path("/repo/src/rag-service"),
@@ -96,6 +100,14 @@ def content_tag(context: Path, included_files: list[Path]) -> str:
 
 
 for key, (context_path, dockerfile_path, name, included_files) in SERVICES.items():
+    build_args = (
+        {
+            "MODEL_PATH": selected_model.as_posix(),
+            "MODEL_DIR": selected_model_dir.as_posix(),
+        }
+        if key == "api_service"
+        else None
+    )
     image = docker_build.Image(
         f"build-{name}",
         tags=[
@@ -105,6 +117,7 @@ for key, (context_path, dockerfile_path, name, included_files) in SERVICES.items
         ],
         context=docker_build.BuildContextArgs(location=str(context_path)),
         dockerfile=docker_build.DockerfileArgs(location=str(context_path / dockerfile_path)),
+        build_args=build_args,
         platforms=[docker_build.Platform.LINUX_AMD64],  # our VMs and GKE nodes are amd64
         push=True,
         opts=pulumi.ResourceOptions(custom_timeouts=CustomTimeouts(create="30m"), retain_on_delete=True),

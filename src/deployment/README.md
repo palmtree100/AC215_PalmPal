@@ -10,8 +10,9 @@ does not replace existing infrastructure.
 - Docker, kubectl, kind, gcloud, and Pulumi (the deployment container bundles these tools).
 - A Google Cloud project with Vertex AI enabled and `roles/aiplatform.user` for
   the runtime service account.
-- The selected checkpoint at
-  `models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt`.
+- The selected checkpoint listed in
+  `selected_model/selected_model_name.txt` (currently
+  `v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt`).
 - The Chroma snapshot under `src/rag-service/docker-volumes/chromadb`.
 - For kind, `secrets/palmpal-sa.json` at the repository root with
   permission to use Vertex AI.

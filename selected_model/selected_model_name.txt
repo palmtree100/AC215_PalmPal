@@ -1,1 +1,1 @@
-v2/vertex_arch_convnext_tiny_n400_v2/model.pt
+v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt

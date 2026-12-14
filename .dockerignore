@@ -65,14 +65,13 @@ datasets/
 models/*
 !models/v2/
 models/v2/*
-!models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/
-!models/v2/vertex_arch_convnext_tiny_n400_v2/
+!models/v2/*/
+models/v2/*/*
 *.h5
 *.pkl
 *.pt
 *.pth
-!models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt
-!models/v2/vertex_arch_convnext_tiny_n400_v2/model.pt
+!models/v2/*/model.pt
 
 # Logs
 *.log
