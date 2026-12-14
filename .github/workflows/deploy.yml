@@ -45,7 +45,7 @@ env:
   # Inputs that are not in git. Models are stored per run, as in the README's setup table:
   # gs://palmpal-bucket/model/<run>/model.pt
   MODEL_BUCKET: gs://palmpal-bucket/model
-  CHROMA_SNAPSHOT: gs://palmpal-bucket/rag/chromadb
+  CHROMA_SNAPSHOT: gs://palmpal-bucket/chromadb
 
 jobs:
   deploy:

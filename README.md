@@ -62,7 +62,7 @@ the summary page of every deploy run (Actions → *Deploy to GKE*).
   - the model checkpoint named in [`selected_model/selected_model_name.txt`](selected_model/selected_model_name.txt),
     under `models/` (download it from `gs://palmpal-bucket/model/<run>/model.pt`);
   - the ChromaDB snapshot in `src/rag-service/docker-volumes/chromadb` (build it with
-    [Index the RAG corpus](#index-the-rag-corpus), or copy it from `gs://palmpal-bucket/rag/chromadb`).
+    [Index the RAG corpus](#index-the-rag-corpus), or copy it from `gs://palmpal-bucket/chromadb`).
 
 ### Deploy to GKE
 
@@ -117,7 +117,7 @@ Details: [docs/ms4/TESTING.md](docs/ms4/TESTING.md), Section 5.
    separate key for GitHub so it can be revoked on its own.
 2. The selected model at `gs://palmpal-bucket/model/<run>/model.pt`, where `<run>` is the
    folder named in `selected_model/selected_model_name.txt`.
-3. The ChromaDB snapshot at `gs://palmpal-bucket/rag/chromadb/`.
+3. The ChromaDB snapshot at `gs://palmpal-bucket/chromadb/`.
 
 Automated retraining needs one more secret and one permission: see
 [Automated retraining](src/ml-workflow/README.md#automated-retraining-milestone-5).
