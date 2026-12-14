@@ -93,8 +93,7 @@ push to main that changes        ┐
   `gs://palmpal-bucket/model/<run>/`: the bucket the deploy job takes the served model from. The
   run page shows the test scores and the gate result.
 - **Serving it.** Set `selected_model/selected_model_name.txt` to `v2/<run>/model.pt` and merge
-  to `main`. The API image currently also has its model path written into four files (see the
-  README, *Known issues*); until those follow `selected_model_name.txt`, change them too.
+  to `main`; the deploy job downloads that model, builds it into the API image and rolls it out.
 
 **Where it runs.** Automated retraining runs in the app's project, `palmpal-514210`, as the
 deployment service account `palmpal-sa`. The workflow sets `GCP_PROJECT`, `GCS_BUCKET_URI`,

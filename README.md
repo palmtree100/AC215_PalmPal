@@ -145,21 +145,19 @@ the kind instructions in [src/deployment/README.md](src/deployment/README.md).
 
 - **HTTP only:** the app is served on the load balancer's IP address, without a domain name or HTTPS.
 - **Served model:** the app serves the checkpoint named in `selected_model/selected_model_name.txt`,
-  currently ConvNeXt-Tiny with a frozen backbone (test macro-F1 0.560). The best benchmark model
-  is EfficientNet-B0 with its top 16 layers fine-tuned (0.614). Changing the served model also
-  means changing the path in `vision_adapter.py`, `Dockerfile.cloud_run`, `prepare-model.sh` and
-  `deploy_images/__main__.py`.
+  currently the best benchmark model: EfficientNet-B0 with its top 16 layers fine-tuned (test
+  macro-F1 0.614). The API image and the deployment follow that file, so changing it and merging to
+  `main` switches the served model.
 - **32 species only:** the classifier always answers with one of its 32 species. It does not
   recognise other palms or photos that are not palms; check the confidence and the top 5.
 - **Chat depends on Vertex AI:** if the RAG service or Gemini fails (for example, out of quota),
   `/api/chat` returns an error; photo identification keeps working.
-- **Palm Library** is a placeholder page; the botanical library is not built yet.
 - **Static RAG index:** the ChromaDB snapshot is packaged into its image. Updating the documents
   means rebuilding the index and redeploying.
 - **Manual scaling of `api-service`:** the autoscaler owns its replica count, so `kubectl scale`
   on it is undone within a minute. Scale the frontend by hand instead, or change the HPA limits.
-- **A retrained model is not served automatically:** it is registered in the model bucket, but
-  switching the app to it means editing `selected_model_name.txt` and the four files above.
+- **A retrained model is not served automatically:** it is registered in the model bucket; a
+  person switches the app to it by editing `selected_model_name.txt` (one line) and merging.
 
 ## Milestone 4: what's new
 

@@ -195,7 +195,6 @@ jobs:
             echo "## Registered model"
             echo "\`${dest}/model.pt\` passed the validation gate (macro-F1 ≥ ${MIN_MACRO_F1})."
             echo
-            echo "To serve it: set \`selected_model/selected_model_name.txt\` to \`v2/${RUN_NAME}/model.pt\`."
-            echo "The API image still has its model path written into four files (README, Known issues),"
-            echo "so those must change too until the image follows selected_model_name.txt."
+            echo "To serve it: set \`selected_model/selected_model_name.txt\` to \`v2/${RUN_NAME}/model.pt\`"
+            echo "and merge to main; the deploy job builds it into the API image and rolls it out."
           } >> "${GITHUB_STEP_SUMMARY}"
