@@ -14,8 +14,9 @@
 #     snapshot; upload the new photos first with src/ml-workflow/upload_raw_data.sh)
 #   - by hand: Actions tab -> "ML pipeline (retrain)" -> Run workflow (choose the settings)
 #
-# Training runs in the GCP project that has the data, the images and the T4 quota (`palmpal`);
-# the app runs in `palmpal-514210`. One-time setup: see src/ml-workflow/README.md, "Automated retraining".
+# Training runs in the same GCP project as the app (`palmpal-514210`), as the deploy service account,
+# so it uses the same GCP_DEPLOY_SA_KEY secret as deploy.yml. Setup: src/ml-workflow/README.md,
+# "Automated retraining".
 
 name: ML pipeline (retrain)
 
@@ -65,11 +66,12 @@ permissions:
   contents: read
 
 env:
-  # Training project (the pipeline's defaults; see pipeline.py)
-  GCP_PROJECT: palmpal
+  # Where training runs (read by pipeline.py; its defaults are the MS3 project `palmpal`)
+  GCP_PROJECT: palmpal-514210
   GCP_REGION: us-central1
-  GCS_BUCKET_URI: gs://palmpal-image-classifier
-  IMAGE_REPO: us-central1-docker.pkg.dev/palmpal/palmpal-classifier-pipeline
+  GCS_BUCKET_URI: gs://palmpal-image-training
+  IMAGE_REPO: us-central1-docker.pkg.dev/palmpal-514210/palmpal-classifier-pipeline
+  GCP_SERVICE_ACCOUNT: palmpal-sa@palmpal-514210.iam.gserviceaccount.com
   # Where passing models go: the bucket deploy.yml takes the served model from
   MODEL_REGISTRY: gs://palmpal-bucket/model
   # The production recipe (MS3's best: EfficientNet-B0, top 16 layers fine-tuned, macro-F1 0.614).
@@ -92,10 +94,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Log in to Google Cloud (training project)
+      - name: Log in to Google Cloud
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_TRAIN_SA_KEY }}
+          credentials_json: ${{ secrets.GCP_DEPLOY_SA_KEY }}
 
       - uses: google-github-actions/setup-gcloud@v2
 
@@ -173,7 +175,7 @@ jobs:
     needs: retrain
     runs-on: ubuntu-latest
     steps:
-      - name: Log in to Google Cloud (app project; can read the training bucket)
+      - name: Log in to Google Cloud
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_DEPLOY_SA_KEY }}

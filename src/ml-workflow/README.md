@@ -49,7 +49,8 @@ uv run --project src/ml-workflow python src/ml-workflow/pipeline.py run \
     --samples-per-class 400 --epochs 25                  # full run
 ```
 Then open **Agent Platform → Pipelines** to watch the graph; each step's logs, inputs and
-outputs are recorded there, and the run's artifacts land under `gs://palmpal-image-classifier/pipeline_root/`.
+outputs are recorded there, and the run's artifacts land under `gs://palmpal-image-classifier/pipeline_root/`
+(`gs://palmpal-image-training/pipeline_root/` for runs started by the retraining workflow).
 
 All project-specific values (project, region, bucket, service account, image repo/tag) are
 environment variables at the top of `pipeline.py` and `build_images.sh`, so the pipeline can
@@ -78,7 +79,7 @@ push to main that changes        ┐
 - **Triggers.** New code: a change to the files the two images are built from, or to
   `pipeline.py`. New data: a change to `data/manifest.csv` or `data/species.csv`. Upload the new
   photos first with `upload_raw_data.sh`, because the manifest only lists them. Each run uses the
-  manifest committed in that commit, copied to `gs://palmpal-image-classifier/data/manifests/<commit>/`.
+  manifest committed in that commit, copied to `gs://palmpal-image-training/data/manifests/<commit>/`.
 - **Images** are tagged with a hash of the files they are built from, so they are rebuilt only
   when that code changes, and every run uses images built from its own commit.
 - **Recipe.** By default it trains the MS3 winner: EfficientNet-B0 with its top 16 layers
@@ -95,21 +96,21 @@ push to main that changes        ┐
   to `main`. The API image currently also has its model path written into four files (see the
   README, *Known issues*); until those follow `selected_model_name.txt`, change them too.
 
-**Two projects.** Training runs in `palmpal`, which has the data, the images and the T4 quota.
-The app runs in `palmpal-514210`.
+**Where it runs.** Automated retraining runs in the app's project, `palmpal-514210`, as the
+deployment service account `palmpal-sa`. The workflow sets `GCP_PROJECT`, `GCS_BUCKET_URI`,
+`IMAGE_REPO` and `GCP_SERVICE_ACCOUNT` for it; running `pipeline.py` from a laptop still uses the
+MS3 defaults in project `palmpal`.
 
-**One-time setup:**
-1. Repository secrets (Settings → Secrets and variables → Actions):
-   - `GCP_TRAIN_SA_KEY`: a JSON key of `llm-service-account@palmpal` (the account the pipeline
-     runs as; it already has the roles above). Make a new key for GitHub.
-   - `WANDB_API_KEY` (optional): without it, runs are not logged to W&B.
-   - `GCP_DEPLOY_SA_KEY`: already needed by the deploy job.
-2. Let the app project's deployment account read the training bucket, so it can copy passing models:
-   ```bash
-   gcloud storage buckets add-iam-policy-binding gs://palmpal-image-classifier \
-     --member=serviceAccount:palmpal-sa@palmpal-514210.iam.gserviceaccount.com \
-     --role=roles/storage.objectViewer
-   ```
+**One-time setup** (done for MS5), in `palmpal-514210`:
+1. Vertex AI API and Artifact Registry API enabled; a Docker repository
+   `palmpal-classifier-pipeline` in `us-central1` (the workflow builds and pushes the images there).
+2. Quota for one Vertex AI training T4 in `us-central1` (`custom_model_training_nvidia_t4_gpus`).
+3. A regional bucket `gs://palmpal-image-training` (`us-central1`) holding `data/raw/`,
+   `data/manifest.csv`, `data/species.csv` and `data/v1/processed/splits.csv`, copied from
+   `gs://palmpal-image-classifier`.
+4. `palmpal-sa` with Vertex AI User, Storage Admin, Artifact Registry Writer and Service Account User.
+5. Repository secrets (Settings → Secrets and variables → Actions): `GCP_DEPLOY_SA_KEY`, the same key
+   the deploy job uses; optionally `WANDB_API_KEY` (without it, runs are not logged to W&B).
 
 To test the whole loop cheaply, use Run workflow with `samples_per_class` 100, `epochs` 5,
 `unfreeze` 0 and `min_macro_f1` 0.2. A run with `min_macro_f1` 0.9 shows the

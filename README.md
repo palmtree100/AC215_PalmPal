@@ -119,7 +119,7 @@ Details: [docs/ms4/TESTING.md](docs/ms4/TESTING.md), Section 5.
    folder named in `selected_model/selected_model_name.txt`.
 3. The ChromaDB snapshot at `gs://palmpal-bucket/chromadb/`.
 
-Automated retraining needs one more secret and one permission: see
+Automated retraining runs in the same project with the same secret; its setup is in
 [Automated retraining](src/ml-workflow/README.md#automated-retraining-milestone-5).
 
 ### Usage
@@ -158,8 +158,6 @@ the kind instructions in [src/deployment/README.md](src/deployment/README.md).
   means rebuilding the index and redeploying.
 - **Manual scaling of `api-service`:** the autoscaler owns its replica count, so `kubectl scale`
   on it is undone within a minute. Scale the frontend by hand instead, or change the HPA limits.
-- **Training and serving are in different projects:** retraining runs in `palmpal` (data, images,
-  T4 quota) and the app in `palmpal-514210`; passing models are copied across.
 - **A retrained model is not served automatically:** it is registered in the model bucket, but
   switching the app to it means editing `selected_model_name.txt` and the four files above.
 
@@ -243,7 +241,8 @@ uv run --project src/ml-workflow python src/ml-workflow/pipeline.py run --sample
 - **GCP projects:** MS3 training, the bucket (`gs://palmpal-image-classifier`), the image repo
   (`palmpal-classifier-pipeline`) and the pipeline live in project **`palmpal`**; the deployed app lives in
   a teammate's project. All project-specific values are environment variables in the scripts, so the
-  training/pipeline work can move projects without code changes.
+  training/pipeline work can move projects without code changes. In MS5 the automated retraining
+  moved this way to the app's project, `palmpal-514210` (bucket `gs://palmpal-image-training`).
 - **Serving now uses the best MS3 model (since MS4).** The api-service loads the PyTorch checkpoint
   `models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2/model.pt` (EfficientNet-B0, top 16 layers fine-tuned,
   test macro-F1 0.614); the checkpoint carries its own architecture, class list and preprocessing settings.
