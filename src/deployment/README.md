@@ -27,7 +27,7 @@ deployment no longer chunks or embeds the source documents.
 
 ## Kubernetes cluster structure
 
-![img.png](snapshots/kubernetes_cluster.png)
+![img.png](screenshots/kubernetes_cluster.png)
 
 PalmPal runs in the `palmpal-app` namespace. 
 Its Kubernetes cluster has 3 nodes (1 control plane, 2 workers) sitting on 3 VMs
@@ -202,10 +202,10 @@ Gateway is programmed.
 
 ### Observe PalmPal GKE cluster on console 
 PalmPal cluster running on GKE:
-![img_4.png](snapshots/gke_palmpal_cluster_on_console.png)
+![img_4.png](screenshots/gke_palmpal_cluster_on_console.png)
 
 PalmPal services running on GKE:
-![img_5.png](snapshots/gke_palmpal_services_on_console.png)
+![img_5.png](screenshots/gke_palmpal_services_on_console.png)
 
 ### Inspect and test the deployment
 
@@ -263,11 +263,11 @@ We can observe the autoscaler in action by running the following command:
 ```bash
 kubectl -n palmpal-app get hpa -w
 ```
-![img_2.png](snapshots/auto_scaling_pods.png)
+![img_2.png](screenshots/auto_scaling_pods.png)
 
 We can also monitor the number of replicas for the api-service deployment from gcp console service event log: 
 
-![img_1.png](snapshots/auto_scaling_event.png)
+![img_1.png](screenshots/auto_scaling_event.png)
 
 
 ## VM
