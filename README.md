@@ -44,7 +44,8 @@ with per-container dependencies managed by **`uv`**.
 | **ML workflow**: Vertex AI pipeline (preprocess → train on a T4 → evaluate → report metrics), with its own tests | [src/ml-workflow](src/ml-workflow/README.md) |
 | **Automated retraining with a validation gate**: new training code or a new dataset snapshot on `main` retrains the model on Vertex AI; only a model with test macro-F1 ≥ 0.58 is registered for deployment | [ml-pipeline.yml](.github/workflows/ml-pipeline.yml), [Automated retraining](src/ml-workflow/README.md#automated-retraining-milestone-5) |
 | **One chat for photos and questions**: attach a palm photo, ask a question, or both; follow-up questions use the conversation and the identified species; light and dark themes | [docs/ms5/UI_IMPLEMENTATION.md](docs/ms5/UI_IMPLEMENTATION.md), [src/frontend-app](src/frontend-app/) |
-<!-- TODO before merging to main: add a row for the blog post link. -->
+| **Demo video** | [AC215_PalmPal_Milestone5_Final_Video.mp4](https://drive.google.com/file/d/15ymb4oh9rrNKPLT7kTdvVkR6kIui4Ate/view) |
+| **Blog post** on the AC215 projects site | [PalmPal](https://harvard-iacs.github.io/AC215-Projects/projects/ac215-fall-2026/palmpal/) (in review: [pull request #4](https://github.com/Harvard-IACS/AC215-Projects/pull/4)) |
 
 ### Prerequisites
 
