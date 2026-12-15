@@ -1,7 +1,7 @@
 [flake8]
 # Same settings as the course's cheese-app-ci-cd example (Black-compatible).
 # Run from the repo root (flake8 reads this file from the current directory):
-#   uvx flake8@7.3.0 src/api-service src/frontend-app src/data-collector src/data-processor src/model-training src/ml-workflow
+#   uvx flake8@7.3.0 src/api-service src/frontend-app src/data-collector src/data-processor src/model-training src/ml-workflow src/rag-service
 max-line-length = 120
 extend-ignore = E203, W503
 exclude = .venv, __pycache__, .pytest_cache

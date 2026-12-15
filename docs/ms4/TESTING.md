@@ -162,7 +162,7 @@ API_BASE_URL=http://localhost:8005 uv run --extra test python -m pytest tests/sy
 
 **Lint and pre-commit:**
 ```bash
-uvx flake8@7.3.0 src/api-service src/frontend-app src/data-collector src/data-processor src/model-training src/ml-workflow
+uvx flake8@7.3.0 src/api-service src/frontend-app src/data-collector src/data-processor src/model-training src/ml-workflow src/rag-service
 uvx pre-commit install            # once per clone: run the hooks before every commit
 uvx pre-commit run --all-files    # run all hooks now
 ```

@@ -1,8 +1,6 @@
 import os
 import argparse
-import pandas as pd
 import json
-import time
 import glob
 import hashlib
 import chromadb
@@ -11,11 +9,6 @@ import mimetypes
 # Vertex AI
 from google import genai
 from google.genai import types
-
-# Langchain
-from langchain.text_splitter import CharacterTextSplitter
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-from semantic_splitter import SemanticChunker
 
 # Setup
 GCP_PROJECT = os.environ["GCP_PROJECT"]
@@ -87,21 +80,21 @@ def generate_query_embedding(query):
 
 
 def chunk():
-#     os.makedirs(INPUT_IMAGES_FOLDER, exist_ok=True)
-#     files = image_files()
-#     if not files:
-#         raise FileNotFoundError(
-#             f"No JPEG or PNG images found in '{INPUT_IMAGES_FOLDER}'."
-#         )
-#
-#     manifest_path = os.path.join(INPUT_IMAGES_FOLDER, "chunks-images.jsonl")
-#     with open(manifest_path, "w", encoding="utf-8") as manifest:
-#         for image_path in files:
-#             manifest.write(json.dumps({
-#                 "image": os.path.abspath(image_path),
-#                 "label": os.path.basename(image_path),
-#             }) + "\n")
-#     print(f"Recorded {len(files)} images in {manifest_path}")
+    #     os.makedirs(INPUT_IMAGES_FOLDER, exist_ok=True)
+    #     files = image_files()
+    #     if not files:
+    #         raise FileNotFoundError(
+    #             f"No JPEG or PNG images found in '{INPUT_IMAGES_FOLDER}'."
+    #         )
+    #
+    #     manifest_path = os.path.join(INPUT_IMAGES_FOLDER, "chunks-images.jsonl")
+    #     with open(manifest_path, "w", encoding="utf-8") as manifest:
+    #         for image_path in files:
+    #             manifest.write(json.dumps({
+    #                 "image": os.path.abspath(image_path),
+    #                 "label": os.path.basename(image_path),
+    #             }) + "\n")
+    #     print(f"Recorded {len(files)} images in {manifest_path}")
     print("\n chunking is manually done for now \n")
 
 

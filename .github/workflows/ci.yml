@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - name: Flake8 (settings in .flake8)
-        run: uvx flake8@7.3.0 src/api-service src/frontend-app src/data-collector src/data-processor src/model-training src/ml-workflow
+        run: uvx flake8@7.3.0 src/api-service src/frontend-app src/data-collector src/data-processor src/model-training src/ml-workflow src/rag-service
 
   # ------------------ Frontend + data/training pipeline services (run with uv)
   # Tests run directly from each service's lockfile (the same packages as its image)

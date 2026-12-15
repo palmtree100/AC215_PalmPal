@@ -1,17 +1,15 @@
 import os
 import argparse
 import pandas as pd
-import json
 import time
 import glob
-import hashlib 
+import hashlib
 import chromadb
-from functools import lru_cache
 
 # Vertex AI
 from google import genai
 from google.genai import types
-from google.genai.types import Content, Part, GenerationConfig, ToolConfig
+from google.genai.types import Content, Part
 from google.genai import errors
 
 # Langchain
@@ -60,7 +58,8 @@ Remember:
 - Be concise in your responses while ensuring you cover all relevant information from the chunks.
 
 Your goal is to provide accurate, helpful information about palm trees based solely on the content of the text chunks you receive with each query.
-"""
+"""  # noqa: E501 (prompt text)
+
 
 def generate_query_embedding(query):
     kwargs = {
@@ -105,7 +104,8 @@ def generate_text_embeddings(chunks, dimensionality: int = 256, batch_size=250, 
                 # Calculate delay with exponential backoff
                 wait_time = retry_delay * (2 ** (retry_count - 1))
                 print(
-                    f"API error (code: {e.code}): {e.message}. Retrying in {wait_time} seconds (attempt {retry_count}/{max_retries})...")
+                    f"API error (code: {e.code}): {e.message}. Retrying in {wait_time} seconds "
+                    f"(attempt {retry_count}/{max_retries})...")
                 time.sleep(wait_time)
 
     return all_embeddings
@@ -314,6 +314,7 @@ def query(method="char-split"):
     print("Query:", query)
     print("\n\nResults:", results)
 
+
 def chat(method="char-split"):
     print("chat()")
 
@@ -339,9 +340,9 @@ def chat(method="char-split"):
     print(len(results["documents"][0]))
 
     INPUT_PROMPT = f"""
-	{query}
-	{"\n".join(results["documents"][0])}
-	"""
+\t{query}
+\t{"\n".join(results["documents"][0])}
+\t"""
 
     print("INPUT_PROMPT: ", INPUT_PROMPT)
     response = llm_client.models.generate_content(
@@ -408,9 +409,9 @@ User question:
 
     metadata = results.get("metadatas") or [[]]
     sources = [
-    item.get("source") or item.get("book")
-    for item in metadata[0]
-    if item and (item.get("source") or item.get("book"))
+        item.get("source") or item.get("book")
+        for item in metadata[0]
+        if item and (item.get("source") or item.get("book"))
     ]
     return {
         "answer": response.text or "No response generated.",
@@ -443,9 +444,9 @@ def chatting(method="char-split"):
         print(len(results["documents"][0]))
 
         INPUT_PROMPT = f"""
-	{query}
-	{"\n".join(results["documents"][0])}
-	"""
+\t{query}
+\t{"\n".join(results["documents"][0])}
+\t"""
 
         print("INPUT_PROMPT: ", INPUT_PROMPT)
         response = llm_client.models.generate_content(
@@ -456,12 +457,12 @@ def chatting(method="char-split"):
 
 
 def e2e(method="char-split"):
-        print("e2e()")
-        print ("Running end-to-end RAG flow with method:", method)
-        chunk(method=method)
-        embed(method=method)
-        load(method=method)
-        chatting(method=method)
+    print("e2e()")
+    print("Running end-to-end RAG flow with method:", method)
+    chunk(method=method)
+    embed(method=method)
+    load(method=method)
+    chatting(method=method)
 
 
 def get(method="char-split"):
