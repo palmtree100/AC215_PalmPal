@@ -1,6 +1,6 @@
 # PalmPal 🌴
 
-**AC215/E115 Final Project — Team PalmPal**
+**AC215/E115 Final Project — Team PalmPal (group 64):** William Feng, Jonathan Bourne, Aljazi Al Maghlouth, Yankai (Musa) Su
 
 Identify a palm tree from a photo and chat about it. PalmPal pairs a **computer-vision classifier** that
 recognizes **32 palm species** with a **RAG chatbot** that answers questions grounded in curated palm
@@ -10,7 +10,7 @@ references — so the predicted species can seed a grounded, educational convers
 
 ## Architecture
 
-The project has a **local build pipeline**, a **cloud ML workflow** (MS3), and a **long-running app**:
+The project has a **local build pipeline**, a **cloud ML workflow** (MS3), a **local app**, and the **deployed app on GKE** (MS5):
 
 ```
 LOCAL BUILD PIPELINE  (./run-pipeline.sh — runs start-to-finish in containers, then exits)
@@ -27,9 +27,19 @@ CLOUD ML WORKFLOW  (MS3 — Vertex AI, now "Gemini Enterprise Agent Platform")
 APP  (docker compose up — stays running to serve users)
   frontend-app (Streamlit UI) ─▶ api-service (gateway) ─┬▶ vision model   (/api/identify, local)
                                                         └▶ rag-api ─▶ ChromaDB + Gemini/Vertex  (/api/chat)
+
+DEPLOYED APP  (MS5 — Google Kubernetes Engine, namespace palmpal-app, infrastructure in Pulumi)
+  browser ─▶ Gateway (load balancer, static IP) ─┬▶ frontend-react  (Streamlit UI, 2 pods)
+                                                 └▶ /api/* ─▶ api-service (2–6 pods, autoscaled) ─▶ rag-api ─▶ vector-db (ChromaDB)
+
+CI/CD  (GitHub Actions)
+  every push / pull request ─▶ ci.yml: Flake8 + unit, integration and system tests (coverage ≥ 70%)
+  merge to main ─────────────▶ deploy.yml: build the changed images (Pulumi) ─▶ roll out to GKE
+  training code or data change on main ─▶ ml-pipeline.yml: Vertex AI pipeline ─▶ quality gate (macro-F1 ≥ 0.58) ─▶ register model
 ```
 
-Each component is its own container (course `project-setup-template`), wired together by the root `docker-compose.yml`,
+Each component is its own container (course `project-setup-template`), wired together locally by the root `docker-compose.yml`
+(on GKE by the manifests in [`src/deployment/k8s`](src/deployment/k8s)),
 with per-container dependencies managed by **`uv`**.
 
 ---
@@ -45,7 +55,7 @@ with per-container dependencies managed by **`uv`**.
 | **Automated retraining with a validation gate**: new training code or a new dataset snapshot on `main` retrains the model on Vertex AI; only a model with test macro-F1 ≥ 0.58 is registered for deployment | [ml-pipeline.yml](.github/workflows/ml-pipeline.yml), [Automated retraining](src/ml-workflow/README.md#automated-retraining-milestone-5) |
 | **One chat for photos and questions**: attach a palm photo, ask a question, or both; follow-up questions use the conversation and the identified species; light and dark themes | [docs/ms5/UI_IMPLEMENTATION.md](docs/ms5/UI_IMPLEMENTATION.md), [src/frontend-app](src/frontend-app/) |
 | **Demo video** | [AC215_PalmPal_Milestone5_Final_Video.mp4](https://drive.google.com/file/d/15ymb4oh9rrNKPLT7kTdvVkR6kIui4Ate/view) |
-| **Blog post** on the AC215 projects site | [PalmPal](https://harvard-iacs.github.io/AC215-Projects/projects/ac215-fall-2026/palmpal/) (in review: [pull request #4](https://github.com/Harvard-IACS/AC215-Projects/pull/4)) |
+| **Blog post** on the AC215 projects site | [PalmPal](https://harvard-iacs.github.io/AC215-Projects/projects/ac215-fall-2026/palmpal/) |
 
 ### Prerequisites
 
@@ -97,8 +107,12 @@ everything else to the frontend.
 ```bash
 kubectl -n palmpal-app get pods,hpa -w                                  # watch in a second terminal
 kubectl -n palmpal-app scale deployment/frontend-react --replicas=4      # manual scaling
-./scripts/load.sh 1000 8 <app-address>                                  # load on /api/identify: the autoscaler adds api-service pods
+./scripts/load.sh 1000 8 http://<app-address>                           # load on /api/identify: the autoscaler adds api-service pods
 ```
+Under 1,000 identification requests the autoscaler took `api-service` from 2 to 6 pods as CPU passed 70%,
+then back to 2 when the load stopped ([HPA watch](docs/ms5/screenshots/auto_scaling_pods.png),
+[scaling events](docs/ms5/screenshots/auto_scaling_event.png); details in
+[the GKE notes](docs/ms5/GKE_deployment_palmpal_cluster.md#autoscaling)).
 
 **Tear down** (the cluster and load balancer cost money while they exist):
 `cd /app && ./scripts/destroy-k8s.sh`.
@@ -168,7 +182,7 @@ the kind instructions in [src/deployment/README.md](src/deployment/README.md).
 | **API contract** — every endpoint, request/response format and error code | [docs/ms4/API_CONTRACT.md](docs/ms4/API_CONTRACT.md) |
 | **APIs and frontend** — FastAPI gateway now serving the best MS3 model (PyTorch EfficientNet-B0, top 16 layers fine-tuned); Streamlit UI with photo identification (top-1 + top-5) and chat with retrieved sources | [src/api-service](src/api-service/), [src/frontend-app](src/frontend-app/), [run the app](#run-the-app) |
 | **Continuous integration** — GitHub Actions on every push and pull request: Flake8 → Docker build → unit → integration → system tests, with coverage reports | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
-| **Automated tests** — 286 tests across six services; 97–100% coverage for the API, frontend and pipeline services | [docs/ms4/TESTING.md](docs/ms4/TESTING.md) |
+| **Automated tests** — 286 tests across six services at MS4 (now 377 across seven services, 93–100% coverage; see [Milestone 5](#milestone-5-whats-new)) | [docs/ms4/TESTING.md](docs/ms4/TESTING.md) |
 | **Test documentation** — tools, test types, CI pipeline, how to run every suite | [docs/ms4/TESTING.md](docs/ms4/TESTING.md), [docs/ms4/FRONTEND_TESTING.md](docs/ms4/FRONTEND_TESTING.md) (manual UI tests) |
 
 Run all tests for one service (from its folder): `uv sync --extra test && uv run --extra test python -m pytest --cov`.
@@ -185,7 +199,7 @@ Run all tests for one service (from its folder): `uv sync --extra test && uv run
 | **ML workflow** | local `run-pipeline.sh` | **Vertex AI Pipeline**: preprocess → train → evaluate → report, each step a container in Artifact Registry |
 | **Benchmark** | one baseline | **architecture × fine-tuning depth × data scaling** ([Results](#ms3-benchmark-results)) |
 | **Evaluation** | inside training | standalone **`evaluate.py`** (rebuilds the model from `model.pt` alone) + a quality gate in the pipeline |
-| **Deployment** | local | gcp cloud run service PalmPal (UI + vision model api + rag api + chromadb): https://palmpal-wfabokkqhq-uc.a.run.app/ <br/> with local try as well|
+| **Deployment** | local | One Cloud Run service with all four containers (UI, vision API, RAG API, ChromaDB), plus the local `docker compose` app. *Retired in MS5: the app now runs on GKE ([Deploy to GKE](#deploy-to-gke)).* |
 
 ### MS3 objectives
 1. **Advanced training workflows: experiment tracking + serverless training** — every run logged to
@@ -193,9 +207,9 @@ Run all tests for one service (from its folder): `uv sync --extra test && uv run
    ([`src/model-training/vertex/`](src/model-training/vertex/README.md)), including the full 11-run
    [benchmark](#ms3-benchmark-results); the same configuration trained on a Mac, as a Vertex job and in
    the Vertex pipeline gives macro-F1 0.5327 / 0.5326 / 0.5326.
-2. **Serverless deployment** — the full app runs on **Cloud Run** at https://palmpal-wfabokkqhq-uc.a.run.app/
+2. **Serverless deployment** — in MS3 the full app ran on **Cloud Run** (retired in MS5; the app now runs on [GKE](#deploy-to-gke))
    (project `palmpal-514210`): one service, four containers (Streamlit UI, api-service, rag-api, ChromaDB).
-   Config and deploy/redeploy steps: [Deployment](#deployment-cloud-run).
+   Config and deploy/redeploy steps: [Deployment](#deployment-cloud-run-ms3-retired).
 3. **ML workflow: Vertex AI pipeline** — [`src/ml-workflow/`](src/ml-workflow/README.md):
    preprocess → train → evaluate → report-metrics, each step a container in Artifact Registry; the final
    run `vertex-pipeline-efficientnet-b0-n400-v2` succeeded, and its preprocess step rebuilt dataset v2
@@ -262,8 +276,11 @@ PalmPal/
 ├── docker-compose.yml       # all services (pipeline jobs + app services)
 ├── .env.example             # copy to .env (gitignored) before running
 ├── data/                    # images gitignored; species.csv + manifest.csv committed (dataset snapshot)
+├── docker-compose-full-local.yaml  # the four app services only (used by the MCP agent)
+├── selected_model/          # selected_model_name.txt: the checkpoint the app serves (read by CI deploy)
 ├── models/                  # trained models + metrics (gitignored); models/v2/ = MS3 benchmark
-├── docs/ms3/                # MS3 figures + evidence screenshots
+├── docs/                    # ms3/ ms4/ ms5/: design document, testing, API contract, screenshots
+├── .github/workflows/       # ci.yml (lint + tests), deploy.yml (GKE), ml-pipeline.yml (retraining)
 └── src/
     ├── data-collector/      # iNaturalist image download
     ├── data-processor/      # validate/dedup + split (process.py) + versioned extension (extend.py)
@@ -272,7 +289,9 @@ PalmPal/
     ├── rag-service/         # RAG: index CLI (cli.py) + rag-api (api.py); Gemini/Vertex + ChromaDB
     ├── api-service/         # app gateway (FastAPI): vision /api/identify + /api/chat proxy → rag-api
     ├── frontend-app/        # Streamlit UI only
-    └── mcp-service/ ...     # stubs for later milestones
+    ├── deployment/          # MS5: Pulumi (GKE, images, static IP) + Kubernetes manifests + deploy scripts
+    ├── mcp-service/         # experimental MCP server + agent that call the API (not deployed, not in CI)
+    └── model-deploy/        # placeholder from the course template (the API serves the model)
 ```
 
 ---
@@ -342,8 +361,8 @@ The **api-service** (FastAPI, [`src/api-service/backend.py`](src/api-service/bac
 model. Full details (request formats, error codes, verified results): [`src/api-service/API_DOCUMENTATION.md`](src/api-service/API_DOCUMENTATION.md).
 
 - **Local:** `docker compose up`, then `http://localhost:8000` — interactive docs at `http://localhost:8000/docs`
-- **Deployed:** the app at https://palmpal-wfabokkqhq-uc.a.run.app/ — only the Streamlit UI is public; it
-  calls this API inside the same Cloud Run service (see [Deployment](#deployment-cloud-run))
+- **Deployed (GKE):** the load balancer sends `/api/*` to this API and everything else to the UI, so
+  `http://<app-address>/api/identify` and `/api/chat` work from outside (see [Deploy to GKE](#deploy-to-gke))
 
 | Method | Endpoint | Does |
 |---|---|---|
@@ -367,10 +386,11 @@ Tests: `src/api-service/tests/` (pytest). Request logging / monitoring: [`src/ap
 
 ---
 
-## Deployment (Cloud Run)
+## Deployment (Cloud Run, MS3, retired)
 
-**Live app:** https://palmpal-wfabokkqhq-uc.a.run.app/ · project `palmpal-514210` · region `us-central1` ·
-service `palmpal`
+> **Retired in MS5.** The app now runs on GKE ([Deploy to GKE](#deploy-to-gke)) and this Cloud Run service is no
+> longer maintained. This section documents the MS3 deployment: project `palmpal-514210`, region `us-central1`,
+> service `palmpal`.
 
 One Cloud Run service runs four containers that start together and talk to each other over `127.0.0.1`:
 **frontend-app** (Streamlit — the only public port), **api-service** (vision model + chat proxy),
@@ -491,8 +511,7 @@ gcloud run services replace src/rag-service/cloudrun-full-stack.deploy.yaml \
   --region="$REGION" \
   --project="$PROJECT_ID"
 ```
-### Test UI and API
-https://palmpal-wfabokkqhq-uc.a.run.app/
+### Test UI and API (MS3 screenshots)
 
 ![Deployed app: identify a palm](docs/ms3/screenshots/deployed_app_identify.png)
 ![Deployed app: ask PalmPal](docs/ms3/screenshots/deployed_app_chat.png)
@@ -628,9 +647,11 @@ The identical configuration (B0, frozen, 400/species, v2, seed 42) was trained t
 - [x] Data ingestion + preprocessing (vision)
 - [x] Baseline model trained + experiment logs (`metrics.json`)
 - [x] Data/version tracking (committed manifest; gitignored images)
-- [x] RAG service (corpus → chunk → embed → ChromaDB); retrieval example *(in progress)*
-- [x] Minimal app skeleton — Streamlit UI ↔ FastAPI backend (mock responses; real models pending)
-- [ ] Screenshot of running instances
+- [x] RAG service (corpus → chunk → embed → ChromaDB); retrieval: `cli.py --query` ([`src/rag-service/README.md`](src/rag-service/README.md#4-query-the-text-collection)); an answer with its retrieved sources: [screenshot](docs/ms4/screenshots/retrieved_sources.png)
+- [x] Minimal app skeleton — Streamlit UI ↔ FastAPI backend (mock responses at MS2; real models since MS3)
+- [x] Screenshots of running instances: [Cloud Run (MS3)](docs/ms3/screenshots/cloud_run_metrics.png),
+  [GKE cluster (MS5)](docs/ms5/screenshots/gke_palmpal_cluster_on_console.png),
+  [GKE services (MS5)](docs/ms5/screenshots/gke_palmpal_services_on_console.png)
 
 ---
 

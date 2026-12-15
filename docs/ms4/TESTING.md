@@ -215,7 +215,8 @@ listed below, grouped by why. Generated from the coverage reports of all seven s
 **Not covered by a coverage floor at all:** `src/deployment` (Pulumi programs and shell
 scripts; exercised by every deploy and by `scripts/verify-kind.sh`). The container code that
 the pipeline steps run is tested in `data-processor` and `model-training`. `src/mcp-service`
-is an empty placeholder.
+is an experimental MCP server and agent (not deployed and not in CI; its own tests run with
+`uv run --extra test pytest` in that folder).
 
 ---
 

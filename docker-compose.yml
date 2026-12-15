@@ -75,8 +75,9 @@ services:
     command: python -m uvicorn backend:app --host 0.0.0.0 --port 8000
     environment:
       # - MODEL_DIR=/app/models/efficientnetb0_imagenet_n0_uf0
-      # - MODEL_DIR=/app/models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2
-      - MODEL_DIR=/app/models/v2/vertex_arch_convnext_tiny_n400_v2
+      # - MODEL_DIR=/app/models/v2/vertex_arch_convnext_tiny_n400_v2
+      # Served model: keep in sync with selected_model/selected_model_name.txt
+      - MODEL_DIR=/app/models/v2/vertex_ft_efficientnet_b0_uf16_n400_v2
       - RAG_API_URL=http://rag-api:8001/api/chat
     volumes:
       - ./models:/app/models:ro

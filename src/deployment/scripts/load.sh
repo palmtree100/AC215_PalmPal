@@ -6,6 +6,7 @@ set -euo pipefail
 requests="${1:?How many requests?}"
 parallel="${2:-8}"
 page="${3:-http://localhost:8000}"
+page="${page%/}"   # http://host/ would otherwise request //api/identify
 repo="${PALMPAL_ROOT:-$(cd "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 photo="${PALM_IMAGE:-${repo}/src/rag-service/inputs_palm_images/Adonidia_merrillii___Manila_Palm_1.jpg}"
 

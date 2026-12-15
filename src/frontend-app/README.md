@@ -24,19 +24,18 @@ credentials.
 
 ### RAG Chat
 - Interactive chat interface.
-- Session-based conversation history.
-- Progressive typed responses.
+- Session-based conversation history; follow-up questions
+  carry the identified species and recent messages.
 - Retrieved document sources.
 - Clear conversation functionality.
 - Loading indicators.
 - Empty and error states.
 
 ### User Interface
-- Consistent PalmPal visual identity.
-- Sidebar navigation.
+- Consistent PalmPal visual identity, light and dark themes.
+- One chat page: attach a photo, ask a question, or both.
+- Sidebar with tips and a Clear Conversation button.
 - Wide desktop layout.
-- Home, Identify a Palm, Ask PalmPal,
-  and Palm Library pages.
 
 ## 3. Architecture
 
@@ -163,7 +162,7 @@ API responses.
 
 ### Automated Tests
 
-37 automated tests (99% coverage) run in GitHub Actions on every push:
+46 automated tests (96% coverage) run in GitHub Actions on every push:
 unit tests for `api_client.py`, page tests that drive `app.py` with
 Streamlit's `AppTest`, and an integration test against a stand-in API
 over real HTTP. To run them locally:

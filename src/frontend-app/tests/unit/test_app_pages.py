@@ -73,6 +73,9 @@ def test_text_history(
     at = submit_prompt(at, "Where does it grow?")
     assert "What is a cabbage palm?" in fake_api.chat_calls[-1]
     assert "Where does it grow?" in fake_api.chat_calls[-1]
+    # Real line breaks between turns, not a literal backslash-n
+    assert "\\n" not in fake_api.chat_calls[-1]
+    assert "\nPrevious conversation:" in fake_api.chat_calls[-1]
 
 
 def test_invalid_image(

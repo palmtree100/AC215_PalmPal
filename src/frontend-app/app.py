@@ -47,14 +47,14 @@ def build_contextual_query(question, history):
             "If evidence is insufficient, say so."
         )
 
-    context = "\\n".join(
+    context = "\n".join(
         f"{m['role']}: {m['content'][:300]}"
         for m in recent
         if not m.get("mock")
     )
 
     return (
-        f"Current question: {question}\\n"
+        f"Current question: {question}\n"
         f"Previous conversation: {context}"
     )
 

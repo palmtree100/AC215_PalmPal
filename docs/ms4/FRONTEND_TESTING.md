@@ -198,7 +198,7 @@ container build testing, and manual integration
 testing.
 
 The frontend also has an automated test suite
-(37 tests, 99% coverage) that runs in GitHub Actions
+(46 tests, 96% coverage) that runs in GitHub Actions
 on every push: unit tests for `api_client.py`, page
 tests that drive `app.py` with Streamlit's `AppTest`,
 and an integration test against a stand-in API over

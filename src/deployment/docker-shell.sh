@@ -6,7 +6,8 @@ export MSYS_NO_PATHCONV=1
 # Define some environment variables
 export IMAGE_NAME="palmpal-app-deployment"
 export BASE_DIR=$(pwd)
-export SECRETS_DIR=$(pwd)/../../../secrets/
+# secrets/ at the repository root (gitignored), as in the README; set SECRETS_DIR to use another folder
+export SECRETS_DIR="${SECRETS_DIR:-$(pwd)/../../secrets/}"
 # export GCP_PROJECT="ac215-project" # Change to your GCP Project
 export GCP_PROJECT="palmpal-514210"
 export GCP_REGION="us-central1"

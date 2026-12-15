@@ -30,10 +30,10 @@ deployment no longer chunks or embeds the source documents.
 ![img.png](screenshots/kubernetes_cluster.png)
 
 PalmPal runs in the `palmpal-app` namespace. 
-Its Kubernetes cluster has 3 nodes (1 control plane, 2 workers) sitting on 3 VMs
+On GKE the cluster has 3 worker nodes (e2-standard-2 VMs; Google runs the control plane),
 and 4 services run inside pods:
 
-- **Frontend (`frontend-streamlit`)** — serves the Streamlit UI.
+- **Frontend (`frontend-react`)** — serves the Streamlit UI (despite the name, it runs the Streamlit `frontend-app` image).
 - **API (`api-service`)** — handles palm-image predictions and forwards chat requests.
 - **RAG API (`rag-api`)** — retrieves context from Chroma and uses Agent AI platform for embeddings and Gemini responses.
 - **Chroma (`vector-db`)** — retrieve palm information and
@@ -115,8 +115,8 @@ kubectl get pods -o wide
 kubectl get deployments,statefulsets,jobs,services,hpa
 ```
 
-Open the UI at `http://localhost:8090` and try Ask PalmPal, identify a palm from
-a photo, and browse books. The API endpoint is at `http://localhost:8000`.
+Open the UI at `http://localhost:8090` and attach a palm photo to identify it
+and ask PalmPal questions about it. The API endpoint is at `http://localhost:8000`.
 `./scripts/verify-kind.sh` can be used for an end-to-end verification; it
 recreates the kind cluster and checks the API, model prediction, and (unless
 `SKIP_GEMINI=1`) RAG chat. To exercise palm-image prediction under load, run
@@ -218,7 +218,7 @@ kubectl -n palmpal-app get pods,hpa -w
 ```
 
 Replace `<the-app-address>` with the Gateway IP printed by `deploy-k8s.sh`,
-without the `http://` prefix. eg. 136.68.199.252
+for example `http://136.68.199.252` (keep `http://`, no trailing slash).
 
 ### Delete GKE resources
 
@@ -257,7 +257,7 @@ If the cpu usage exceeds the target threshold (70%), it will trigger the autosca
 
 We tested the autoscaling by sending a load of 1000 requests, identifying palm species in the pictures, to the API endpoint in about 2 minutes. The autoscaler responded by increasing the number of replicas to handle the load, and then scaled back down when the load decreased. 
 ```bash
-./scripts/load.sh 1000 8 http://136.68.199.252/
+./scripts/load.sh 1000 8 http://136.68.199.252
 ```
 We can observe the autoscaler in action by running the following command:
 ```bash
